@@ -1596,6 +1596,13 @@
           </svg>
           <span>联机擂台（跨设备）</span>
         </button>
+        <button class="ghost-btn" id="account-open-start" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <span>账户</span>
+        </button>
       </div>
     </section>
 
@@ -1699,11 +1706,43 @@
         </div>
         <ol class="lb-list" id="lb-list"></ol>
         <p class="lb-empty" id="lb-empty" hidden>还没有记录，先出一航吧</p>
-        <p class="lb-foot">昵称可随时修改；成绩保存在本机浏览器中</p>
+        <p class="lb-foot">成绩云端互通；登录账户后战绩绑定账号</p>
         <button class="ghost-btn" id="lb-close" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           <span>关闭</span>
         </button>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="account-screen" aria-labelledby="account-title" role="dialog" aria-modal="true">
+      <div class="screen-card lb-card">
+        <p class="eyebrow">ACCOUNT</p>
+        <h2 class="screen-title" id="account-title" style="font-size: clamp(28px, 7vw, 40px)">账户</h2>
+        <div class="lb-name-row">
+          <label for="account-email">账号（邮箱）</label>
+          <input class="lb-name-input" id="account-email" type="email" maxlength="60" placeholder="you@example.com" autocomplete="off">
+        </div>
+        <div class="lb-name-row">
+          <label for="account-pass">密码</label>
+          <input class="lb-name-input" id="account-pass" type="password" maxlength="40" placeholder="至少 6 位" autocomplete="off">
+        </div>
+        <div class="lb-name-row">
+          <label for="account-nick">昵称</label>
+          <input class="lb-name-input" id="account-nick" type="text" maxlength="12" placeholder="飞行员" autocomplete="off">
+        </div>
+        <div class="mode-row" id="account-mode-row">
+          <button class="mode-btn on" id="account-login" type="button">登录</button>
+          <button class="mode-btn" id="account-register" type="button">注册</button>
+        </div>
+        <button class="start-btn" id="account-submit" type="button">
+          <span>登录并绑定</span>
+        </button>
+        <p class="lb-status" id="account-status"></p>
+        <button class="ghost-btn" id="account-close" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          <span>关闭</span>
+        </button>
+        <p class="lb-foot">登录后，成绩绑定你的账号；不同设备登录同一账号看到同一份战绩。</p>
       </div>
     </section>
 
@@ -2027,7 +2066,7 @@
       let cloudBoardCache = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v24";
+      const ARENA_BUILD = "v25";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -3480,11 +3519,11 @@
 
       async function pushRunToCloud(score, wave, mode, name) {
         try {
+          const token = loadAuth() && loadAuth().access_token;
           await fetch(SB_REST, {
             method: "POST",
             headers: {
-              apikey: SB_KEY,
-              Authorization: "Bearer " + SB_KEY,
+              ...authHeaders(token),
               "Content-Type": "application/json",
               Prefer: "resolution=merge-duplicates"
             },
@@ -3493,7 +3532,8 @@
               score: Math.max(0, Math.floor(score)),
               wave: Math.max(1, Math.floor(wave)),
               mode: mode || 1,
-              ts: Date.now()
+              ts: Date.now(),
+              ...(loadAuth() && loadAuth().user_id ? { user_id: loadAuth().user_id } : {})
             })
           });
         } catch (e) { /* cloud board is best-effort */ }
@@ -3511,6 +3551,47 @@
         } catch (e) {
           return [];
         }
+      }
+
+      const SB_AUTH = "https://jxopmbdhxzgvludhbnoz.supabase.co/auth/v1";
+      const AUTH_KEY = "starfall-auth-v1";
+      function loadAuth() {
+        try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); } catch (e) { return null; }
+      }
+      function saveAuth(data) {
+        localStorage.setItem(AUTH_KEY, JSON.stringify(data));
+      }
+      function clearAuth() {
+        localStorage.removeItem(AUTH_KEY);
+      }
+      function authHeaders(token) {
+        return token ? { apikey: SB_KEY, Authorization: "Bearer " + token } : { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY };
+      }
+      async function authSignup(email, password, nickname) {
+        const res = await fetch(`${SB_AUTH}/signup`, {
+          method: "POST",
+          headers: { apikey: SB_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password, options: { data: { nickname } } })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.msg_description || data.message || "注册失败");
+        return data;
+      }
+      async function authLogin(email, password) {
+        const res = await fetch(`${SB_AUTH}/token?grant_type=password`, {
+          method: "POST",
+          headers: { apikey: SB_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.msg_description || data.message || "登录失败");
+        return data;
+      }
+      async function authMe(token) {
+        const res = await fetch(`${SB_AUTH}/user`, { headers: authHeaders(token) });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return (data.user && data.user.id) ? data.user : null;
       }
       function formatDate(ts) {
         if (!ts) return "";
@@ -6098,6 +6179,51 @@
         playSound("shard");
       });
       document.getElementById("arena-open").addEventListener("click", () => showArena());
+      const accountScreen = document.getElementById("account-screen");
+      const accountEmail = document.getElementById("account-email");
+      const accountPass = document.getElementById("account-pass");
+      const accountNick = document.getElementById("account-nick");
+      const accountStatus = document.getElementById("account-status");
+      let accountMode = "login";
+      document.getElementById("account-open-start").addEventListener("click", () => openAccount());
+      document.getElementById("account-close").addEventListener("click", () => accountScreen.classList.add("hidden"));
+      document.getElementById("account-login").addEventListener("click", () => setAccountMode("login"));
+      document.getElementById("account-register").addEventListener("click", () => setAccountMode("register"));
+      function setAccountMode(mode) {
+        accountMode = mode;
+        document.getElementById("account-login").classList.toggle("on", mode === "login");
+        document.getElementById("account-register").classList.toggle("on", mode === "register");
+        document.getElementById("account-submit").querySelector("span").textContent = mode === "login" ? "登录并绑定" : "注册并登录";
+        accountStatus.textContent = "";
+      }
+      function openAccount() {
+        const auth = loadAuth();
+        if (auth && auth.email) accountEmail.value = auth.email;
+        accountNick.value = board.nickname || "";
+        setAccountMode("login");
+        accountScreen.classList.remove("hidden");
+      }
+      document.getElementById("account-submit").addEventListener("click", async () => {
+        const email = accountEmail.value.trim();
+        const pass = accountPass.value;
+        const nick = accountNick.value.trim() || "飞行员";
+        if (!email || pass.length < 6) { accountStatus.textContent = "请填邮箱，密码至少 6 位"; return; }
+        accountStatus.textContent = "处理中…";
+        try {
+          if (accountMode === "register") {
+            await authSignup(email, pass, nick);
+          }
+          const data = await authLogin(email, pass);
+          const user = await authMe(data.access_token);
+          saveAuth({ email, access_token: data.access_token, nickname: nick, user_id: user ? user.id : null });
+          board.nickname = nick;
+          saveBoard();
+          accountStatus.textContent = "已登录：" + nick;
+          accountScreen.classList.add("hidden");
+        } catch (e) {
+          accountStatus.textContent = e.message || "操作失败";
+        }
+      });
       document.getElementById("arena-gen").addEventListener("click", () => {
         arenaCodeEl.value = Array.from({ length: 4 }, () => ARENA_CHARS[Math.floor(Math.random() * ARENA_CHARS.length)]).join("");
       });
