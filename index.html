@@ -2341,7 +2341,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v37";
+      const ARENA_BUILD = "v38";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -4557,6 +4557,38 @@
         osc.stop(now + duration + 0.02);
       }
 
+      function musicTone(freq, duration, type = "sine", volume = 0.004, slide = 0, delay = 0) {
+        if (state.muted) return;
+        ensureAudio();
+        if (!audio) return;
+        if (audio.state === "suspended") audio.resume();
+        const now = audio.currentTime + Math.max(0, delay);
+        const attack = Math.min(0.08, duration * 0.34);
+        const sustainAt = Math.max(attack + 0.01, duration * 0.58);
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), now + duration);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + attack);
+        gain.gain.setValueAtTime(volume * 0.72, now + sustainAt);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        let output = gain;
+        if (typeof audio.createBiquadFilter === "function") {
+          const filter = audio.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.value = 2200;
+          filter.Q.value = 0.4;
+          gain.connect(filter);
+          output = filter;
+        }
+        osc.connect(gain);
+        output.connect(audioMaster || audio.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.04);
+      }
+
       function playSound(kind) {
         if (kind === "shoot") {
           tone(840, 0.065, "sine", 0.0075, -300);
@@ -4669,16 +4701,16 @@
         const level = bossMusicLevel;
         const urgent = bossMusicUrgent;
         const bass = [55, 55, 46.25, 55, 61.74, 55, 46.25, 41.2][step % 8];
-        tone(bass, 0.18, "sawtooth", 0.022 + level * 0.0008, -5);
-        if (step % 2 === 0) tone(bass * 2, 0.09, "triangle", 0.011, 12);
+        musicTone(bass * 2, 0.34, "sine", 0.012 + level * 0.0004, -2);
+        if (step % 2 === 0) musicTone(bass * 4, 0.24, "triangle", 0.006, 3);
         if (step % 4 === 0) {
-          tone(880, 0.055, "square", 0.006, -180);
-          tone(1760, 0.045, "sine", 0.0035, -320, 0.035);
+          musicTone(440, 0.2, "triangle", 0.0045, -18);
+          musicTone(880, 0.24, "sine", 0.003, -30, 0.04);
         }
-        if (step % 4 === 2) tone(146.83, 0.12, "sawtooth", 0.008, -20);
+        if (step % 4 === 2) musicTone(146.83, 0.28, "sine", 0.0055, -8);
         if (urgent) {
-          tone(233.08, 0.09, "square", 0.005, -35, 0.08);
-          if (step % 2 === 1) tone(246.94, 0.075, "sawtooth", 0.006, -22);
+          musicTone(233.08, 0.16, "triangle", 0.0045, -12, 0.08);
+          if (step % 2 === 1) musicTone(246.94, 0.18, "sine", 0.004, -10);
         }
       }
 
@@ -4735,20 +4767,19 @@
         if (scene === "menu") {
           const bassRoots = [82.41, 98, 110, 98];
           const bass = bassRoots[Math.floor(step / 4) % bassRoots.length];
-          if (step % 4 === 0) tone(bass, 0.62, "sine", 0.0085, -2);
+          if (step % 4 === 0) musicTone(bass * 2, 1.8, "sine", 0.0065, -2);
           if (step % 2 === 0) {
             const notes = [329.63, 392, 493.88, 392, 293.66, 369.99, 440, 369.99];
-            tone(notes[(step / 2) % notes.length], 0.34, "triangle", 0.0042, 0, 0.04);
+            musicTone(notes[(step / 2) % notes.length], 0.9, "sine", 0.0038, 0, 0.04);
           }
-          if (step % 8 === 0) tone(bass * 4, 0.5, "sine", 0.0028, 8, 0.08);
+          if (step % 8 === 0) musicTone(bass * 4, 1.5, "triangle", 0.0025, 8, 0.08);
         } else if (scene === "battle") {
           const bassNotes = [110, 110, 98, 82.41, 110, 123.47, 98, 82.41];
           const arpNotes = [440, 523.25, 659.25, 523.25, 392, 493.88, 587.33, 493.88];
           const bass = bassNotes[step % bassNotes.length];
-          if (step % 2 === 0) tone(bass, 0.16, "sawtooth", 0.0075, -6);
-          tone(arpNotes[step % arpNotes.length], 0.11, "triangle", 0.0034, 0, 0.018);
-          if (step % 4 === 0) tone(55, 0.1, "sine", 0.009, -10);
-          if (step % 8 === 4) tone(bass * 2, 0.09, "square", 0.0028, 12);
+          if (step % 2 === 0) musicTone(bass, 0.72, "sine", 0.0055, -4);
+          musicTone(arpNotes[step % arpNotes.length], 0.32, "triangle", 0.0028, 0, 0.018);
+          if (step % 8 === 4) musicTone(bass * 1.5, 0.4, "sine", 0.0022, 6);
         }
       }
 
