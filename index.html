@@ -1386,12 +1386,11 @@
         </button>
         <button class="ghost-btn" id="mode-btn" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-            <circle cx="9" cy="7" r="4"/>
-            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
-            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            <path d="m3 11 9-8 9 8"/>
+            <path d="M5 10v10h14V10"/>
+            <path d="M9 20v-6h6v6"/>
           </svg>
-          <span>更换人数</span>
+          <span>返回主页面</span>
         </button>
         <p class="screen-note" id="end-note">到达波次 01</p>
       </div>
@@ -1410,6 +1409,14 @@
         <button class="start-btn" id="resume-btn" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>
           <span>继续航行</span>
+        </button>
+        <button class="ghost-btn" id="pause-home-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m3 11 9-8 9 8"/>
+            <path d="M5 10v10h14V10"/>
+            <path d="M9 20v-6h6v6"/>
+          </svg>
+          <span>返回主页面</span>
         </button>
       </div>
     </section>
@@ -1642,7 +1649,7 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v15";
+      const ARENA_BUILD = "v16";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -2825,6 +2832,25 @@
         else startGame();
       }
 
+      function returnHome() {
+        if (ARENA.on) leaveArena();
+        state.mode = "menu";
+        resetGame();
+        startScreen.classList.remove("hidden");
+        endScreen.classList.add("hidden");
+        pauseScreen.classList.add("hidden");
+        leaderboardScreen.classList.add("hidden");
+        arenaScreen.classList.add("hidden");
+        arenaCountEl.classList.add("hidden");
+        mpResultsEl.hidden = true;
+        bottomEl.style.display = "";
+        mpBoardEl.style.display = "none";
+        pauseIcon.innerHTML = '<path d="M9 5v14M15 5v14"/>';
+        pauseBtn.setAttribute("aria-label", "暂停游戏");
+        state.last = performance.now();
+        draw();
+      }
+
       function copyArenaInvite() {
         const code = ARENA.code || arenaCodeEl.value.trim().toUpperCase();
         const url = location.origin + location.pathname + (code ? "#room=" + code : "");
@@ -2863,6 +2889,7 @@
       let powerSeq = 0;
       let bulletSeq = 0;
       let audio = null;
+      let audioMaster = null;
       let toastTimer = 0;
 
       function loadRecord() {
@@ -3319,30 +3346,46 @@
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext) return;
         audio = new AudioContext();
+        if (typeof audio.createDynamicsCompressor === "function") {
+          audioMaster = audio.createDynamicsCompressor();
+          audioMaster.threshold.value = -20;
+          audioMaster.knee.value = 16;
+          audioMaster.ratio.value = 4;
+          audioMaster.attack.value = 0.004;
+          audioMaster.release.value = 0.16;
+          audioMaster.connect(audio.destination);
+        }
       }
 
-      function tone(freq, duration, type = "sine", volume = 0.03, slide = 0) {
+      function tone(freq, duration, type = "sine", volume = 0.03, slide = 0, delay = 0) {
         if (state.muted) return;
         ensureAudio();
         if (!audio) return;
         if (audio.state === "suspended") audio.resume();
-        const now = audio.currentTime;
+        const now = audio.currentTime + Math.max(0, delay);
+        const attack = Math.min(0.012, duration * 0.25);
         const osc = audio.createOscillator();
         const gain = audio.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, now);
         if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), now + duration);
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(volume, now + attack);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-        osc.connect(gain).connect(audio.destination);
+        osc.connect(gain).connect(audioMaster || audio.destination);
         osc.start(now);
         osc.stop(now + duration + 0.02);
       }
 
       function playSound(kind) {
-        if (kind === "shoot") tone(520, 0.055, "triangle", 0.012, -180);
-        if (kind === "hit") tone(160, 0.09, "square", 0.018, -60);
+        if (kind === "shoot") {
+          tone(840, 0.065, "sine", 0.0075, -300);
+          tone(1320, 0.045, "triangle", 0.0035, -420, 0.008);
+        }
+        if (kind === "hit") {
+          tone(520, 0.055, "sine", 0.009, 260);
+          tone(1040, 0.055, "triangle", 0.0045, 180, 0.012);
+        }
         if (kind === "break") {
           tone(125, 0.13, "sawtooth", 0.02, -55);
           setTimeout(() => tone(82, 0.1, "square", 0.012, -20), 28);
@@ -4823,6 +4866,7 @@
       });
       document.getElementById("restart-btn").addEventListener("click", primaryAction);
       document.getElementById("resume-btn").addEventListener("click", () => togglePause(false));
+      document.getElementById("pause-home-btn").addEventListener("click", returnHome);
       pulseBtn.addEventListener("click", () => releasePulse(players[0]));
       pauseBtn.addEventListener("click", () => togglePause());
       soundBtn.addEventListener("click", () => {
@@ -4866,17 +4910,7 @@
         lbMode = Number(btn.dataset.mode);
         renderBoard();
       });
-      document.getElementById("mode-btn").addEventListener("click", () => {
-        endScreen.classList.add("hidden");
-        startScreen.classList.remove("hidden");
-        mpResultsEl.hidden = true;
-        bottomEl.style.display = "";
-        mpBoardEl.style.display = "none";
-        state.mode = "menu";
-        buildPlayers(state.playerCount);
-        updateHud();
-        draw();
-      });
+      document.getElementById("mode-btn").addEventListener("click", returnHome);
       leaderboardScreen.addEventListener("click", (event) => {
         if (event.target === leaderboardScreen) closeBoard();
       });
