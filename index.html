@@ -2023,9 +2023,11 @@
 
       const SB_WSS = "wss://jxopmbdhxzgvludhbnoz.supabase.co/realtime/v1/websocket";
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
+      const SB_REST = "https://jxopmbdhxzgvludhbnoz.supabase.co/rest/v1/leaderboard_runs";
+      let cloudBoardCache = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v22";
+      const ARENA_BUILD = "v23";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -3472,9 +3474,44 @@
         board.scores = kept;
         lastRunTs = rank >= 0 ? row.ts : 0;
         saveBoard();
+        if (rank >= 0) pushRunToCloud(score, wave, mode, row.name);
         return rank;
       }
 
+      async function pushRunToCloud(score, wave, mode, name) {
+        try {
+          await fetch(SB_REST, {
+            method: "POST",
+            headers: {
+              apikey: SB_KEY,
+              Authorization: "Bearer " + SB_KEY,
+              "Content-Type": "application/json",
+              Prefer: "resolution=merge-duplicates"
+            },
+            body: JSON.stringify({
+              name: String(name || "飞行员").slice(0, 12),
+              score: Math.max(0, Math.floor(score)),
+              wave: Math.max(1, Math.floor(wave)),
+              mode: mode || 1,
+              ts: Date.now()
+            })
+          });
+        } catch (e) { /* cloud board is best-effort */ }
+      }
+
+      async function fetchCloudBoard(mode) {
+        try {
+          const res = await fetch(`${SB_REST}?select=*&mode=eq.${mode || 1}&order=score.desc,ts.desc&limit=20`, {
+            headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY }
+          });
+          if (!res.ok) return [];
+          const rows = await res.json();
+          cloudBoardCache[mode || 1] = Array.isArray(rows) ? rows : [];
+          return cloudBoardCache[mode || 1];
+        } catch (e) {
+          return [];
+        }
+      }
       function formatDate(ts) {
         if (!ts) return "";
         const d = new Date(ts);
@@ -3521,8 +3558,17 @@
         });
       }
 
-      function openBoard() {
+      async function openBoard() {
         lbMode = ARENA.on ? 7 : state.playerCount;
+        const cloudRows = await fetchCloudBoard(lbMode);
+        if (cloudRows.length) {
+          const seen = new Set(board.scores.map((r) => `${r.name}|${r.score}|${r.ts}`));
+          for (const cr of cloudRows) {
+            const key = `${cr.name}|${cr.score}|${cr.ts}`;
+            if (!seen.has(key)) board.scores.push({ name: cr.name, score: cr.score, wave: cr.wave, mode: cr.mode || lbMode, ts: cr.ts });
+          }
+          board.scores.sort((a, b) => b.score - a.score || b.ts - a.ts);
+        }
         renderBoard();
         leaderboardScreen.classList.remove("hidden");
       }
