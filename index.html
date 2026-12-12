@@ -410,6 +410,12 @@
       letter-spacing: 0.12em;
     }
 
+    .pulse-key-touch {
+      display: none;
+      color: var(--gold);
+      font-size: 11px;
+    }
+
     .screen {
       position: absolute;
       inset: 0;
@@ -1026,6 +1032,14 @@
       visibility: hidden;
     }
 
+    #game.arena-play .bottom {
+      display: flex !important;
+    }
+
+    #game.arena-play .pulse-wrap {
+      visibility: visible !important;
+    }
+
     .count-num {
       color: var(--gold);
       font-size: clamp(76px, 20vw, 150px);
@@ -1154,6 +1168,24 @@
       .toast {
         top: 92px;
       }
+
+      .pulse-key-desktop {
+        display: none;
+      }
+
+      .pulse-key-touch {
+        display: block;
+      }
+    }
+
+    @media (hover: none), (pointer: coarse) {
+      .pulse-key-desktop {
+        display: none;
+      }
+
+      .pulse-key-touch {
+        display: block;
+      }
     }
 
     @media (max-width: 430px) {
@@ -1266,7 +1298,8 @@
               <path d="m6 6 2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>
             </svg>
           </button>
-          <span class="pulse-key">SPACE</span>
+          <span class="pulse-key pulse-key-desktop">SPACE</span>
+          <span class="pulse-key pulse-key-touch">大招</span>
         </div>
       </div>
     </div>
@@ -1605,7 +1638,7 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v12";
+      const ARENA_BUILD = "v13";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
