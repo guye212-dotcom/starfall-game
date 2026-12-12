@@ -1605,7 +1605,7 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v10";
+      const ARENA_BUILD = "v11";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -1647,6 +1647,7 @@
         snapAt: 0,
         lastStateAt: 0,
         lastWorldAt: 0,
+        lastWaveReward: 1,
         startMs: 0,
         dirtyList: true,
         hudDirty: true,
@@ -2170,7 +2171,14 @@
           }
         }
         if (ids.size || snap.en) enemies = enemies.filter((e) => e.dead || ids.has(e.id));
-        if (snap.w && snap.w !== state.wave) state.wave = snap.w;
+        const hostWave = Math.max(1, Math.floor(Number(snap.w) || 1));
+        if (hostWave > ARENA.lastWaveReward) {
+          for (let wave = ARENA.lastWaveReward + 1; wave <= hostWave; wave += 1) {
+            applyWaveProgress(wave);
+          }
+          ARENA.lastWaveReward = hostWave;
+        }
+        if (hostWave !== state.wave) state.wave = hostWave;
         const shots = snap.fb || [];
         if (shots.length !== foeBullets.length) {
           foeBullets = shots.map((s) => ({ x: s[0], y: s[1], vx: s[2], vy: s[3], radius: 5, life: 8, trail: [] }));
@@ -3041,6 +3049,11 @@
 
       function resetGame() {
         state.wave = 1;
+        if (ARENA.on) {
+          ARENA.snap = null;
+          ARENA.snapAt = 0;
+          ARENA.lastWaveReward = 1;
+        }
         state.shake = 0;
         state.waveTimer = 0;
         state.nextWaveAt = 22;
@@ -4017,6 +4030,15 @@
         floaters = floaters.filter((floater) => floater.life > 0);
       }
 
+      function applyWaveProgress(wave) {
+        for (const pl of players) {
+          if (!pl.alive) continue;
+          pl.score += 150 * wave;
+          if (wave % 3 === 0) pl.shields = Math.min(pl.maxShields, pl.shields + 1);
+          pl.pulseCooldown = Math.max(0, pl.pulseCooldown - 1.5);
+        }
+      }
+
       function updateSpawner(dt) {
         state.spawnTimer -= dt;
         state.waveTimer += dt;
@@ -4043,12 +4065,8 @@
           state.waveTimer = 0;
           waveEl.classList.remove("warn");
           state.nextWaveAt = Math.max(13, 22 - state.wave * 0.6);
-          for (const pl of players) {
-            if (!pl.alive) continue;
-            pl.score += 150 * state.wave;
-            if (state.wave % 3 === 0) pl.shields = Math.min(pl.maxShields, pl.shields + 1);
-            pl.pulseCooldown = Math.max(0, pl.pulseCooldown - 1.5);
-          }
+          applyWaveProgress(state.wave);
+          if (ARENA.on) ARENA.lastWaveReward = state.wave;
           showToast(`WAVE ${String(state.wave).padStart(2, "0")}`);
           addShockwave(state.width * 0.5, state.height * 0.5, "#58e6d9", Math.max(state.width, state.height), 2);
           playSound("wave");
