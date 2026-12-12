@@ -2066,7 +2066,7 @@
       let cloudBoardCache = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v25";
+      const ARENA_BUILD = "v26";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -4505,6 +4505,14 @@
         addFloater(enemy.x, enemy.y - enemy.radius * 0.55, `+${value}`);
         state.shake = Math.max(state.shake, isBoss ? 18 : enemy.size === "large" ? 7 : 2.5);
         if (isBoss) {
+          const killer = owner === null ? players[0] : (owner || players[0]);
+          for (const other of enemies) {
+            if (other === enemy || other.dead) continue;
+            if (!enemyTargetable(other)) continue;
+            const otherProfile = bossProfile(other);
+            if (otherProfile.boss) continue;
+            damageEnemy(other, other.maxHp + 2, true, killer);
+          }
           for (let i = 0; i < 4; i += 1) maybeDropPowerup(enemy);
           const bonus = 2500 * state.wave;
           let credited = false;
