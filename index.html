@@ -658,6 +658,217 @@
       text-align: center;
     }
 
+    .skin-screen-card {
+      width: min(560px, 100%);
+      text-align: left;
+    }
+
+    .skin-screen-card .eyebrow,
+    .skin-screen-card .screen-title,
+    .skin-foot {
+      text-align: center;
+    }
+
+    .skin-current {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin: 14px 0 16px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .skin-current strong {
+      color: var(--cyan);
+      font-size: 13px;
+    }
+
+    .skin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .skin-option {
+      --skin: #58e6d9;
+      --skin2: #ffc857;
+      appearance: none;
+      width: 100%;
+      display: grid;
+      grid-template-columns: 58px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid rgba(159, 232, 255, 0.12);
+      border-radius: 8px;
+      background: rgba(9, 25, 36, 0.58);
+      color: var(--text);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+    }
+
+    .skin-option:hover {
+      border-color: var(--skin);
+      background: rgba(16, 39, 51, 0.78);
+      transform: translateY(-1px);
+    }
+
+    .skin-option.equipped {
+      border-color: var(--skin);
+      background:
+        linear-gradient(90deg, rgba(88, 230, 217, 0.1), transparent 52%),
+        rgba(9, 25, 36, 0.72);
+      box-shadow: inset 3px 0 0 var(--skin);
+    }
+
+    .skin-option.locked .skin-preview,
+    .skin-option.locked .skin-copy {
+      opacity: 0.56;
+    }
+
+    .skin-preview {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(159, 232, 255, 0.12);
+      border-radius: 8px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--skin) 22%, transparent), transparent 58%),
+        rgba(4, 14, 21, 0.72);
+    }
+
+    .skin-preview::before,
+    .skin-preview::after {
+      content: "";
+      position: absolute;
+      inset: 9px;
+      border: 1px solid var(--skin2);
+      border-radius: 50%;
+      opacity: 0.34;
+      transform: rotate(-24deg) scaleY(0.58);
+    }
+
+    .skin-preview::after {
+      inset: 15px;
+      border-color: var(--skin);
+      opacity: 0.55;
+      transform: rotate(38deg) scaleY(0.72);
+    }
+
+    .skin-mini-ship {
+      position: relative;
+      z-index: 1;
+      width: 18px;
+      height: 27px;
+      clip-path: polygon(50% 0, 100% 100%, 50% 77%, 0 100%);
+      background: linear-gradient(180deg, #f2fffd 0 40%, var(--skin) 41% 100%);
+      filter: drop-shadow(0 0 7px var(--skin));
+      transform: rotate(8deg);
+    }
+
+    .skin-option.equipped .skin-mini-ship {
+      animation: skinHover 1.8s ease-in-out infinite;
+    }
+
+    .skin-copy {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .skin-name-line {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .skin-name {
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .skin-code {
+      color: var(--skin);
+      font-size: 8px;
+      font-style: normal;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .skin-desc {
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.45;
+    }
+
+    .skin-meter {
+      width: min(190px, 100%);
+      height: 3px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(159, 232, 255, 0.1);
+    }
+
+    .skin-meter-fill {
+      display: block;
+      width: var(--progress, 0%);
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--skin), var(--skin2));
+      box-shadow: 0 0 9px var(--skin);
+    }
+
+    .skin-state {
+      align-self: center;
+      min-width: 50px;
+      padding: 5px 7px;
+      border: 1px solid rgba(159, 232, 255, 0.12);
+      border-radius: 999px;
+      color: #6d8794;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-align: center;
+    }
+
+    .skin-state.ready {
+      border-color: color-mix(in srgb, var(--skin) 48%, transparent);
+      color: var(--skin);
+      background: color-mix(in srgb, var(--skin) 8%, transparent);
+    }
+
+    .skin-state.equipped {
+      border-color: var(--skin);
+      background: var(--skin);
+      color: #031114;
+    }
+
+    .skin-foot {
+      margin: 14px 0 0;
+      color: #6d8794;
+      font-size: 10px;
+      line-height: 1.6;
+    }
+
+    @keyframes skinHover {
+      0%, 100% { transform: translateY(1px) rotate(8deg); }
+      50% { transform: translateY(-2px) rotate(8deg); }
+    }
+
     .lb-name-row {
       display: flex;
       align-items: center;
@@ -1080,7 +1291,7 @@
 
     .toast {
       position: absolute;
-      z-index: 8;
+      z-index: 12;
       top: 112px;
       left: 50%;
       transform: translate(-50%, -8px);
@@ -1167,6 +1378,26 @@
 
       .screen-card {
         padding: 26px 22px;
+      }
+
+      .skin-option {
+        grid-template-columns: 52px minmax(0, 1fr) auto;
+        gap: 9px;
+        padding: 9px 10px;
+      }
+
+      .skin-preview {
+        width: 52px;
+        height: 52px;
+      }
+
+      .skin-code {
+        display: none;
+      }
+
+      .skin-state {
+        min-width: 44px;
+        padding: 5px 6px;
       }
 
       .toast {
@@ -1338,6 +1569,13 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>
           <span>开始航行</span>
         </button>
+        <button class="ghost-btn" id="skin-open-start" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2.75 14.3 9.7 21.25 12 14.3 14.3 12 21.25 9.7 14.3 2.75 12 9.7 9.7 12 2.75Z"/>
+            <circle cx="12" cy="12" r="2.1"/>
+          </svg>
+          <span>外观特效</span>
+        </button>
         <button class="ghost-btn" id="lb-open-start" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
@@ -1410,6 +1648,13 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>
           <span>继续航行</span>
         </button>
+        <button class="ghost-btn" id="skin-open-pause" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2.75 14.3 9.7 21.25 12 14.3 14.3 12 21.25 9.7 14.3 2.75 12 9.7 9.7 12 2.75Z"/>
+            <circle cx="12" cy="12" r="2.1"/>
+          </svg>
+          <span>更换外观</span>
+        </button>
         <button class="ghost-btn" id="pause-home-btn" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="m3 11 9-8 9 8"/>
@@ -1417,6 +1662,20 @@
             <path d="M9 20v-6h6v6"/>
           </svg>
           <span>返回主页面</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="skin-screen" aria-labelledby="skin-title" role="dialog" aria-modal="true">
+      <div class="screen-card skin-screen-card">
+        <p class="eyebrow">SHIP EFFECTS</p>
+        <h2 class="screen-title" id="skin-title" style="font-size: clamp(30px, 8vw, 42px)">外观特效</h2>
+        <div class="skin-current">当前装备 <strong id="skin-current-name">星辉</strong></div>
+        <div class="skin-list" id="skin-list"></div>
+        <p class="skin-foot">通过刷新单人最高分或最高波次解锁，装备选择会保存在本机并同步给联机对手。</p>
+        <button class="ghost-btn" id="skin-close" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          <span>关闭</span>
         </button>
       </div>
     </section>
@@ -1514,6 +1773,9 @@
       const endNoteEl = document.getElementById("end-note");
       const newBestEl = document.getElementById("new-best");
       const pauseScoreEl = document.getElementById("pause-score");
+      const skinScreen = document.getElementById("skin-screen");
+      const skinListEl = document.getElementById("skin-list");
+      const skinCurrentNameEl = document.getElementById("skin-current-name");
       const toastEl = document.getElementById("toast");
       const soundBtn = document.getElementById("sound-btn");
       const soundIcon = document.getElementById("sound-icon");
@@ -1568,6 +1830,7 @@
         hitFlash: 0,
         warnedFor: 0,
         playerCount: 1,
+        equippedSkin: "star",
         dpr: 1,
         viewWidth: innerWidth,
         viewHeight: innerHeight,
@@ -1577,15 +1840,119 @@
       };
 
       const PLAYER_TINTS = ["#58e6d9", "#ffc857", "#ff6f61", "#5ab9ff", "#b78cff", "#7dedad"];
+      const SKINS = [
+        {
+          id: "star",
+          name: "星辉",
+          code: "STARLIGHT",
+          desc: "经典青金航迹与温暖推进焰",
+          accent: "#58e6d9",
+          accent2: "#ffc857",
+          hull: "#dffcf8",
+          flame: "#ffd27a",
+          flame2: "#ff9950",
+          bullet: "#ffc857",
+          bulletCore: "#fff1b8",
+          requirement: { kind: "none", value: 0 }
+        },
+        {
+          id: "ember",
+          name: "熔火",
+          code: "EMBER",
+          desc: "橙红双焰尾流与熔岩弹",
+          accent: "#ff7a59",
+          accent2: "#ffc857",
+          hull: "#ffe9d9",
+          flame: "#ffd15c",
+          flame2: "#ff4f3d",
+          bullet: "#ff8c5a",
+          bulletCore: "#ffe3bd",
+          requirement: { kind: "wave", value: 4 }
+        },
+        {
+          id: "aurora",
+          name: "极光",
+          code: "AURORA",
+          desc: "蓝青双层波纹与冷光弹迹",
+          accent: "#68f5d3",
+          accent2: "#6eb8ff",
+          hull: "#e5ffff",
+          flame: "#8ffff3",
+          flame2: "#5ab9ff",
+          bullet: "#9dffe8",
+          bulletCore: "#e9ffff",
+          requirement: { kind: "wave", value: 7 }
+        },
+        {
+          id: "quantum",
+          name: "量子",
+          code: "QUANTUM",
+          desc: "紫蓝残影与菱形脉冲",
+          accent: "#b78cff",
+          accent2: "#5ab9ff",
+          hull: "#eee8ff",
+          flame: "#b78cff",
+          flame2: "#5ab9ff",
+          bullet: "#b78cff",
+          bulletCore: "#f5ecff",
+          requirement: { kind: "score", value: 10000 }
+        },
+        {
+          id: "corona",
+          name: "日冕",
+          code: "CORONA",
+          desc: "金色星芒与旋转日冕护环",
+          accent: "#ffc857",
+          accent2: "#ff8c60",
+          hull: "#fff4d4",
+          flame: "#ffe28a",
+          flame2: "#ff8c60",
+          bullet: "#ffc857",
+          bulletCore: "#fff8dc",
+          requirement: { kind: "wave", value: 12 }
+        }
+      ];
+      const SKIN_BY_ID = new Map(SKINS.map((skin) => [skin.id, skin]));
       const MODE_NAMES = { 1: "单人", 2: "双人", 3: "三人", 4: "四人", 5: "五人", 6: "六人", 7: "擂台" };
       let players = [];
       const pointerOwners = new Map();
       let mpRowEls = [];
+      let knownUnlockedSkins = new Set();
+
+      function skinById(id) {
+        return SKIN_BY_ID.get(id) || SKINS[0];
+      }
+
+      function skinIsUnlocked(skin) {
+        const requirement = skin.requirement || {};
+        if (requirement.kind === "wave") return state.bestWave >= requirement.value;
+        if (requirement.kind === "score") return state.best >= requirement.value;
+        return true;
+      }
+
+      function skinRequirementText(skin) {
+        const requirement = skin.requirement || {};
+        if (requirement.kind === "wave") return `最高波次达到 ${requirement.value} 波`;
+        if (requirement.kind === "score") return `最高分达到 ${requirement.value.toLocaleString("zh-CN")}`;
+        return "默认解锁";
+      }
+
+      function skinProgress(skin) {
+        const requirement = skin.requirement || {};
+        if (requirement.kind === "wave") {
+          return clamp((state.bestWave / requirement.value) * 100, 0, 100);
+        }
+        if (requirement.kind === "score") {
+          return clamp((state.best / requirement.value) * 100, 0, 100);
+        }
+        return 100;
+      }
 
       function makePlayer(index) {
         return {
           index,
           color: PLAYER_TINTS[index % PLAYER_TINTS.length],
+          skin: state.equippedSkin,
           x: 0,
           y: 0,
           vx: 0,
@@ -1649,7 +2016,7 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v16";
+      const ARENA_BUILD = "v17";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -1801,6 +2168,7 @@
           x: pl ? Math.round(pl.x) : 0,
           y: pl ? Math.round(pl.y) : 0,
           cl: arenaColor(ARENA.myId),
+          sk: state.equippedSkin,
           vw: arenaViewportSize().w,
           vh: arenaViewportSize().h,
           at: Date.now(),
@@ -2129,7 +2497,7 @@
           return;
         }
         if (obj.t === "hi") {
-          arenaEmit("hello", { id: ARENA.myId, nm: arenaName(), t0: Date.now() });
+          arenaEmit("hello", { id: ARENA.myId, nm: arenaName(), sk: state.equippedSkin, t0: Date.now() });
           return;
         }
         arenaStateSend();
@@ -2288,6 +2656,7 @@
             smoothAt: 0,
             seen: 0,
             color: arenaColor(id),
+            skin: "star",
             pc: null,
             controlChannel: null,
             stateChannel: null,
@@ -2312,6 +2681,7 @@
         }
         if (data && data.ph) rec.ph = String(data.ph);
         if (data && data.cl) rec.color = String(data.cl);
+        if (data && SKIN_BY_ID.has(data.sk)) rec.skin = data.sk;
         if (data && data.al !== undefined) rec.al = Number(data.al);
         if (data && data.sh !== undefined) rec.sh = Number(data.sh);
         if (data && (Number.isFinite(Number(data.x)) || Number.isFinite(Number(data.y)))) {
@@ -2355,13 +2725,14 @@
               boosted: Boolean(Number(row[5])),
               life: clamp(Number(row[6]) || 1.15, 0, 2),
               at: now,
-              color: rec.color
+              color: rec.color,
+              skin: rec.skin
             });
           }
         }
         rec.seen = now;
         ARENA.remote.set(id, rec);
-        if (isNew) arenaEmit("here", { id: ARENA.myId, nm: arenaName() });
+        if (isNew) arenaEmit("here", { id: ARENA.myId, nm: arenaName(), sk: state.equippedSkin });
         if (connectRtc) arenaEnsurePeer(id);
         ARENA.dirtyList = true;
         return rec;
@@ -2420,7 +2791,7 @@
           if (data.id === ARENA.myId) return;
           const known = ARENA.peers.has(data.id);
           arenaTouch(data.id, data.nm, data);
-          if (!known) arenaEmit("here", { id: ARENA.myId, nm: arenaName() });
+          if (!known) arenaEmit("here", { id: ARENA.myId, nm: arenaName(), sk: state.equippedSkin });
           arenaRefreshHost();
           return;
         }
@@ -2540,7 +2911,7 @@
               }, 20000);
               setArenaStatus("已连接 · 房间 " + ARENA.code, true);
               arenaGoBtn.disabled = false;
-              arenaEmit("hello", { id: ARENA.myId, nm: arenaName(), t0: Date.now() });
+              arenaEmit("hello", { id: ARENA.myId, nm: arenaName(), sk: state.equippedSkin, t0: Date.now() });
               arenaRefreshHost();
             } else if (!ok) {
               setArenaStatus("进入房间失败，重试中…", false);
@@ -2840,7 +3211,9 @@
         endScreen.classList.add("hidden");
         pauseScreen.classList.add("hidden");
         leaderboardScreen.classList.add("hidden");
+        skinScreen.classList.add("hidden");
         arenaScreen.classList.add("hidden");
+        skinOpenedFromPause = false;
         arenaCountEl.classList.add("hidden");
         mpResultsEl.hidden = true;
         bottomEl.style.display = "";
@@ -2898,13 +3271,18 @@
           state.best = Number(saved.best) || 0;
           state.bestWave = Math.max(1, Number(saved.bestWave) || 1);
           state.muted = Boolean(saved.muted);
+          state.equippedSkin = SKIN_BY_ID.has(saved.skin) ? saved.skin : "star";
+          if (!skinIsUnlocked(skinById(state.equippedSkin))) state.equippedSkin = "star";
         } catch {
           state.best = 0;
           state.bestWave = 1;
+          state.equippedSkin = "star";
         }
+        knownUnlockedSkins = new Set(SKINS.filter((skin) => skinIsUnlocked(skin)).map((skin) => skin.id));
         bestEl.textContent = formatScore(state.best);
         startBestEl.textContent = formatScore(state.best);
         bestWaveEl.textContent = String(state.bestWave).padStart(2, "0");
+        renderSkins();
         updateSoundIcon();
       }
 
@@ -2913,11 +3291,120 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
             best: state.best,
             bestWave: state.bestWave,
-            muted: state.muted
+            muted: state.muted,
+            skin: state.equippedSkin
           }));
         } catch {
           // Local storage is optional.
         }
+      }
+
+      function refreshUnlockedSkins(announce) {
+        const fresh = [];
+        for (const skin of SKINS) {
+          if (!skinIsUnlocked(skin) || knownUnlockedSkins.has(skin.id)) continue;
+          knownUnlockedSkins.add(skin.id);
+          fresh.push(skin);
+        }
+        if (announce && fresh.length) {
+          const names = fresh.map((skin) => `「${skin.name}」`).join("、");
+          setTimeout(() => showToast(`解锁外观：${names}`), 650);
+        }
+        return fresh;
+      }
+
+      function renderSkins() {
+        if (!skinListEl || !skinCurrentNameEl) return;
+        skinCurrentNameEl.textContent = skinById(state.equippedSkin).name;
+        skinListEl.textContent = "";
+        for (const skin of SKINS) {
+          const unlocked = skinIsUnlocked(skin);
+          const equipped = state.equippedSkin === skin.id;
+          const option = document.createElement("button");
+          option.type = "button";
+          option.className = "skin-option";
+          option.dataset.skin = skin.id;
+          option.setAttribute("aria-label", `${skin.name}，${equipped ? "已装备" : unlocked ? "可装备" : skinRequirementText(skin)}`);
+          option.style.setProperty("--skin", skin.accent);
+          option.style.setProperty("--skin2", skin.accent2);
+          option.classList.toggle("equipped", equipped);
+          option.classList.toggle("locked", !unlocked);
+
+          const preview = document.createElement("span");
+          preview.className = "skin-preview";
+          const miniShip = document.createElement("span");
+          miniShip.className = "skin-mini-ship";
+          preview.appendChild(miniShip);
+
+          const copy = document.createElement("span");
+          copy.className = "skin-copy";
+          const nameLine = document.createElement("span");
+          nameLine.className = "skin-name-line";
+          const name = document.createElement("strong");
+          name.className = "skin-name";
+          name.textContent = skin.name;
+          const code = document.createElement("em");
+          code.className = "skin-code";
+          code.textContent = skin.code;
+          nameLine.append(name, code);
+          const desc = document.createElement("span");
+          desc.className = "skin-desc";
+          desc.textContent = skin.desc;
+          const requirement = document.createElement("span");
+          requirement.className = "skin-desc";
+          requirement.textContent = unlocked ? "已解锁" : skinRequirementText(skin);
+          const meter = document.createElement("span");
+          meter.className = "skin-meter";
+          const fill = document.createElement("span");
+          fill.className = "skin-meter-fill";
+          fill.style.setProperty("--progress", `${Math.round(skinProgress(skin))}%`);
+          meter.appendChild(fill);
+          copy.append(nameLine, desc, requirement, meter);
+
+          const status = document.createElement("span");
+          status.className = "skin-state";
+          status.classList.toggle("equipped", equipped);
+          status.classList.toggle("ready", unlocked && !equipped);
+          status.textContent = equipped ? "已装备" : unlocked ? "装备" : "未解锁";
+
+          option.append(preview, copy, status);
+          skinListEl.appendChild(option);
+        }
+      }
+
+      function equipSkin(id) {
+        const skin = SKIN_BY_ID.get(id);
+        if (!skin) return false;
+        if (!skinIsUnlocked(skin)) {
+          showToast(`尚未解锁：${skinRequirementText(skin)}`);
+          return false;
+        }
+        state.equippedSkin = skin.id;
+        for (const pl of players) pl.skin = skin.id;
+        saveRecord();
+        renderSkins();
+        playSound("unlock");
+        showToast(`已装备「${skin.name}」`);
+        return true;
+      }
+
+      let skinOpenedFromPause = false;
+
+      function openSkins() {
+        if (state.mode !== "menu" && state.mode !== "paused") return;
+        skinOpenedFromPause = state.mode === "paused";
+        renderSkins();
+        startScreen.classList.add("hidden");
+        pauseScreen.classList.add("hidden");
+        skinScreen.classList.remove("hidden");
+      }
+
+      function closeSkins() {
+        skinScreen.classList.add("hidden");
+        if (skinOpenedFromPause && state.mode === "paused") pauseScreen.classList.remove("hidden");
+        else if (state.mode === "menu") startScreen.classList.remove("hidden");
+        else if (state.mode === "over") endScreen.classList.remove("hidden");
+        skinOpenedFromPause = false;
       }
 
       function loadBoard() {
@@ -3192,6 +3679,7 @@
         endScreen.classList.add("hidden");
         pauseScreen.classList.add("hidden");
         leaderboardScreen.classList.add("hidden");
+        skinScreen.classList.add("hidden");
         arenaScreen.classList.add("hidden");
         const localMulti = state.playerCount > 1;
         bottomEl.style.display = localMulti ? "none" : "";
@@ -3269,6 +3757,8 @@
           bestEl.textContent = formatScore(state.best);
           startBestEl.textContent = formatScore(state.best);
           bestWaveEl.textContent = String(state.bestWave).padStart(2, "0");
+          refreshUnlockedSkins(true);
+          renderSkins();
           newBestEl.hidden = !(finalScore > oldBest);
           rank = finalScore > 0 ? addRunToBoard(finalScore, state.wave, 1) : -1;
           if (finalScore <= oldBest && rank >= 0) {
@@ -3428,6 +3918,11 @@
         if (kind === "start") {
           tone(240, 0.12, "triangle", 0.018, 160);
           setTimeout(() => tone(480, 0.16, "sine", 0.02, 180), 80);
+        }
+        if (kind === "unlock") {
+          tone(520, 0.1, "triangle", 0.018, 160);
+          setTimeout(() => tone(780, 0.12, "sine", 0.016, 180), 55);
+          setTimeout(() => tone(1040, 0.16, "sine", 0.012, 120), 115);
         }
         if (kind === "end") {
           tone(180, 0.5, "sawtooth", 0.025, -120);
@@ -3664,6 +4159,7 @@
             damage: boosted ? 2 : 1,
             boosted,
             owner: pl.index,
+            skin: pl.skin,
             life: 1.15,
             trail: []
           });
@@ -4243,19 +4739,92 @@
         }
       }
 
-      function drawShip(pl) {
-        if (!pl.alive) return;
-        const flicker = pl.invulnerable > 0 && Math.sin(pl.blink) > 0.1;
-        if (flicker) return;
-        const angle = pl.angle;
-        const thrust = pl.thrust;
+      function traceShipPath(scale = 1) {
+        ctx.beginPath();
+        ctx.moveTo(0, -22 * scale);
+        ctx.lineTo(13 * scale, 10 * scale);
+        ctx.lineTo(5 * scale, 8 * scale);
+        ctx.lineTo(0, 15 * scale);
+        ctx.lineTo(-5 * scale, 8 * scale);
+        ctx.lineTo(-13 * scale, 10 * scale);
+        ctx.closePath();
+      }
 
+      function drawEngineFlame(skin, thrust) {
+        if (thrust <= 0.04) return;
+        const wobble = Math.sin(state.time * 32);
+        const flame = 11 + thrust * 21 + wobble * 2.4;
         ctx.save();
-        ctx.translate(pl.x, pl.y);
-        ctx.rotate(angle + Math.PI / 2);
+        ctx.globalCompositeOperation = "lighter";
 
-        if (thrust > 0.04) {
-          const flame = 11 + thrust * 21 + Math.sin(state.time * 32) * 2.4;
+        if (skin.id === "ember") {
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(side * 5.2, 11);
+            ctx.quadraticCurveTo(side * (7 + wobble), 20 + flame * 0.55, side * (3.5 + wobble * 0.6), 18 + flame);
+            ctx.quadraticCurveTo(side * 1.2, 16, side * 1.2, 11);
+            ctx.closePath();
+            ctx.fillStyle = hexToRgba(skin.flame, 0.82);
+            ctx.fill();
+          }
+          for (let i = 0; i < 2; i += 1) {
+            const spark = (state.time * (0.7 + i * 0.18) + i * 0.31) % 1;
+            ctx.beginPath();
+            ctx.arc(Math.sin(state.time * 9 + i * 2.1) * (3 + i), 14 + spark * flame, 1.4 - spark, 0, TAU);
+            ctx.fillStyle = hexToRgba(skin.flame, 0.8 * (1 - spark));
+            ctx.fill();
+          }
+        } else if (skin.id === "aurora") {
+          for (let band = 0; band < 2; band += 1) {
+            const offset = band ? 3.2 : -3.2;
+            const length = flame + band * 4;
+            ctx.beginPath();
+            ctx.moveTo(offset, 11);
+            ctx.bezierCurveTo(
+              offset + Math.sin(state.time * 17 + band) * 4,
+              16 + length * 0.3,
+              offset - Math.sin(state.time * 14 + band) * 4,
+              14 + length * 0.68,
+              offset * 0.35,
+              14 + length
+            );
+            ctx.strokeStyle = hexToRgba(band ? skin.accent2 : skin.flame, 0.72);
+            ctx.lineWidth = 4.2 - band * 1.1;
+            ctx.lineCap = "round";
+            ctx.stroke();
+          }
+        } else if (skin.id === "quantum") {
+          const gradient = ctx.createLinearGradient(0, 11, 0, 18 + flame);
+          gradient.addColorStop(0, hexToRgba(skin.accent, 0.9));
+          gradient.addColorStop(0.55, hexToRgba(skin.accent2, 0.6));
+          gradient.addColorStop(1, "rgba(90, 185, 255, 0)");
+          ctx.beginPath();
+          ctx.moveTo(-4.8, 11);
+          ctx.lineTo(0, 18 + flame);
+          ctx.lineTo(4.8, 11);
+          ctx.closePath();
+          ctx.fillStyle = gradient;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-8, 12);
+          ctx.lineTo(0, 12 + flame * 0.65);
+          ctx.lineTo(8, 12);
+          ctx.strokeStyle = hexToRgba(skin.accent, 0.4);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } else if (skin.id === "corona") {
+          ctx.beginPath();
+          ctx.moveTo(-4.5, 11);
+          ctx.quadraticCurveTo(0, 18 + flame * 1.1, 4.5, 11);
+          ctx.closePath();
+          ctx.fillStyle = hexToRgba(skin.flame, 0.88);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, 12, 6 + Math.sin(state.time * 12) * 1.5, 0.2, Math.PI - 0.2);
+          ctx.strokeStyle = hexToRgba(skin.accent2, 0.45);
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        } else {
           const flameGradient = ctx.createLinearGradient(0, 14, 0, 14 + flame);
           flameGradient.addColorStop(0, "rgba(255, 225, 138, 0.95)");
           flameGradient.addColorStop(0.34, "rgba(255, 153, 79, 0.72)");
@@ -4267,19 +4836,104 @@
           ctx.fillStyle = flameGradient;
           ctx.fill();
         }
+        ctx.restore();
+      }
 
-        ctx.shadowColor = hexToRgba(pl.color, 0.72);
-        ctx.shadowBlur = 18;
-        ctx.beginPath();
-        ctx.moveTo(0, -22);
-        ctx.lineTo(13, 10);
-        ctx.lineTo(5, 8);
-        ctx.lineTo(0, 15);
-        ctx.lineTo(-5, 8);
-        ctx.lineTo(-13, 10);
-        ctx.closePath();
-        ctx.fillStyle = "#dffcf8";
+      function drawSkinHalo(x, y, radius, skin, strength = 1) {
+        if (skin.id === "star") return;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalCompositeOperation = "lighter";
+        if (skin.id === "ember") {
+          ctx.rotate(-state.time * 0.45);
+          ctx.beginPath();
+          ctx.arc(0, 0, radius + 8, 0, TAU);
+          ctx.setLineDash([4, 9]);
+          ctx.strokeStyle = hexToRgba(skin.accent, 0.25 * strength);
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (skin.id === "aurora") {
+          ctx.rotate(state.time * 0.3);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, radius + 11, radius + 5, 0.4, 0, TAU);
+          ctx.strokeStyle = hexToRgba(skin.accent, 0.25 * strength);
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+          ctx.rotate(-state.time * 0.72);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, radius + 8, radius + 13, -0.5, 0, TAU);
+          ctx.strokeStyle = hexToRgba(skin.accent2, 0.22 * strength);
+          ctx.stroke();
+        } else if (skin.id === "quantum") {
+          ctx.rotate(state.time * 0.8);
+          ctx.beginPath();
+          for (let i = 0; i < 4; i += 1) {
+            const angle = i * Math.PI / 2;
+            const px = Math.cos(angle) * (radius + 10);
+            const py = Math.sin(angle) * (radius + 10);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = hexToRgba(skin.accent, 0.32 * strength);
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        } else if (skin.id === "corona") {
+          ctx.rotate(state.time * 0.55);
+          ctx.beginPath();
+          ctx.arc(0, 0, radius + 12, 0, TAU);
+          ctx.strokeStyle = hexToRgba(skin.accent, 0.34 * strength);
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          for (let i = 0; i < 6; i += 1) {
+            const angle = i / 6 * TAU;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(angle) * (radius + 10), Math.sin(angle) * (radius + 10));
+            ctx.lineTo(Math.cos(angle) * (radius + (i % 2 ? 15 : 18)), Math.sin(angle) * (radius + (i % 2 ? 15 : 18)));
+            ctx.strokeStyle = hexToRgba(i % 3 ? skin.accent : skin.accent2, 0.35 * strength);
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawShip(pl) {
+        if (!pl.alive) return;
+        const flicker = pl.invulnerable > 0 && Math.sin(pl.blink) > 0.1;
+        if (flicker) return;
+        const angle = pl.angle;
+        const skin = skinById(pl.skin);
+
+        if (skin.id === "quantum" && state.playerCount <= 3) {
+          for (let ghost = 2; ghost >= 1; ghost -= 1) {
+            ctx.save();
+            ctx.translate(pl.x - pl.vx * 0.026 * ghost, pl.y - pl.vy * 0.026 * ghost);
+            ctx.rotate(angle + Math.PI / 2);
+            ctx.globalAlpha = 0.13 - ghost * 0.035;
+            traceShipPath(0.86);
+            ctx.fillStyle = ghost === 1 ? skin.accent2 : skin.accent;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        ctx.save();
+        ctx.translate(pl.x, pl.y);
+        ctx.rotate(angle + Math.PI / 2);
+        drawEngineFlame(skin, pl.thrust);
+
+        ctx.shadowColor = hexToRgba(skin.accent, 0.8);
+        ctx.shadowBlur = skin.id === "corona" ? 23 : 18;
+        traceShipPath();
+        ctx.fillStyle = skin.hull;
         ctx.fill();
+        if (skin.id === "aurora" || skin.id === "quantum") {
+          ctx.strokeStyle = hexToRgba(skin.accent2, 0.58);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
 
         ctx.shadowBlur = 0;
         ctx.beginPath();
@@ -4288,20 +4942,28 @@
         ctx.lineTo(0, 2);
         ctx.lineTo(-6, 5);
         ctx.closePath();
-        ctx.fillStyle = pl.color;
+        ctx.fillStyle = skin.accent;
         ctx.fill();
 
+        if (skin.id === "quantum") {
+          ctx.rotate(state.time * 1.4);
+          ctx.strokeStyle = hexToRgba(skin.accent2, 0.6);
+          ctx.lineWidth = 1;
+          ctx.strokeRect(-3.2, -3.2, 6.4, 6.4);
+          ctx.rotate(-state.time * 1.4);
+        }
         ctx.beginPath();
         ctx.arc(0, -3, 3.1, 0, TAU);
-        ctx.fillStyle = "#ffc857";
+        ctx.fillStyle = skin.accent2;
         ctx.fill();
         ctx.restore();
 
+        drawSkinHalo(pl.x, pl.y, pl.radius, skin);
         if (pl.invulnerable > 0) {
           ctx.save();
           ctx.beginPath();
           ctx.arc(pl.x, pl.y, pl.radius + 10 + Math.sin(state.time * 8) * 2, 0, TAU);
-          ctx.strokeStyle = hexToRgba(pl.color, 0.3 + Math.sin(state.time * 8) * 0.12);
+          ctx.strokeStyle = hexToRgba(skin.accent, 0.3 + Math.sin(state.time * 8) * 0.12);
           ctx.lineWidth = 1.5;
           ctx.stroke();
           ctx.restore();
@@ -4384,22 +5046,101 @@
       }
 
       function drawBullet(bullet) {
+        const skin = skinById(bullet.skin || (players[bullet.owner] && players[bullet.owner].skin));
+        const speed = Math.max(1, Math.hypot(bullet.vx, bullet.vy));
+        const nx = -bullet.vy / speed;
+        const ny = bullet.vx / speed;
+        const crowded = bullets.length > 48;
         for (let i = bullet.trail.length - 1; i >= 0; i -= 1) {
           const point = bullet.trail[i];
-          ctx.beginPath();
-          ctx.arc(point.x, point.y, Math.max(0.5, 2.2 - i * 0.32), 0, TAU);
-          ctx.fillStyle = bullet.boosted
-            ? `rgba(255, 150, 120, ${0.24 - i * 0.03})`
-            : `rgba(255, 222, 117, ${0.2 - i * 0.025})`;
-          ctx.fill();
+          const falloff = Math.max(0, 1 - i / Math.max(1, bullet.trail.length));
+          if (crowded && i > 1) break;
+          if (skin.id === "aurora" && !crowded) {
+            for (const side of [-1, 1]) {
+              ctx.beginPath();
+              ctx.arc(point.x + nx * side * (1.4 + i * 0.45), point.y + ny * side * (1.4 + i * 0.45), Math.max(0.4, 1.6 - i * 0.2), 0, TAU);
+              ctx.fillStyle = hexToRgba(side > 0 ? skin.accent2 : skin.accent, 0.2 * falloff);
+              ctx.fill();
+            }
+          } else if (skin.id === "quantum") {
+            ctx.fillStyle = hexToRgba(i % 2 ? skin.accent2 : skin.accent, 0.2 * falloff);
+            ctx.fillRect(point.x - 1, point.y - 1, 2, 2);
+          } else if (skin.id === "ember") {
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, Math.max(0.45, 2.5 - i * 0.34), 0, TAU);
+            ctx.fillStyle = hexToRgba(i < 2 ? skin.bullet : skin.flame2, 0.28 * falloff);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, Math.max(0.5, 2.2 - i * 0.32), 0, TAU);
+            ctx.fillStyle = hexToRgba(skin.bullet, (bullet.boosted ? 0.3 : 0.22) * falloff);
+            ctx.fill();
+          }
         }
-        ctx.beginPath();
-        ctx.arc(bullet.x, bullet.y, bullet.radius, 0, TAU);
-        ctx.shadowColor = bullet.boosted ? "#ff6f61" : "#ffc857";
-        ctx.shadowBlur = bullet.boosted ? 17 : 13;
-        ctx.fillStyle = bullet.boosted ? "#ffd9d2" : "#fff1b8";
-        ctx.fill();
-        ctx.shadowBlur = 0;
+
+        const radius = bullet.radius * (bullet.boosted ? 1.18 : 1);
+        ctx.save();
+        ctx.translate(bullet.x, bullet.y);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.shadowColor = skin.bullet;
+        ctx.shadowBlur = crowded ? 0 : (bullet.boosted ? 20 : 14);
+        if (skin.id === "quantum") {
+          ctx.rotate(state.time * 4.4);
+          ctx.beginPath();
+          ctx.moveTo(0, -radius * 1.8);
+          ctx.lineTo(radius * 0.78, 0);
+          ctx.lineTo(0, radius * 1.8);
+          ctx.lineTo(-radius * 0.78, 0);
+          ctx.closePath();
+          ctx.fillStyle = skin.bulletCore;
+          ctx.fill();
+          ctx.strokeStyle = skin.bullet;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        } else if (skin.id === "corona") {
+          ctx.beginPath();
+          ctx.arc(0, 0, radius, 0, TAU);
+          ctx.fillStyle = skin.bulletCore;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, 0, radius + 2.2 + Math.sin(state.time * 14) * 0.7, 0, TAU);
+          ctx.strokeStyle = hexToRgba(skin.bullet, 0.68);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          if (!crowded) {
+            for (let i = 0; i < 4; i += 1) {
+              const angle = i * Math.PI / 2 + state.time * 0.8;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(angle) * (radius + 2), Math.sin(angle) * (radius + 2));
+              ctx.lineTo(Math.cos(angle) * (radius + 7), Math.sin(angle) * (radius + 7));
+              ctx.strokeStyle = hexToRgba(skin.accent, 0.55);
+              ctx.stroke();
+            }
+          }
+        } else if (skin.id === "ember") {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, radius * 0.9, radius * 1.55, 0, 0, TAU);
+          ctx.fillStyle = skin.bulletCore;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, 0, radius * 1.75, 0, TAU);
+          ctx.strokeStyle = hexToRgba(skin.flame2, 0.34);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, radius, 0, TAU);
+          ctx.fillStyle = skin.bulletCore;
+          ctx.fill();
+          if (skin.id === "aurora") {
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 2.5, 0, TAU);
+            ctx.strokeStyle = hexToRgba(skin.accent2, 0.55);
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
       }
 
       function drawFoeBullet(shot) {
@@ -4599,25 +5340,26 @@
         const y = Number.isFinite(r.ry) ? r.ry : Number(r.y) || 0;
         if (!x && !y) return;
         const tint = r.color || "#58e6d9";
+        const skin = skinById(r.skin);
         ctx.save();
         ctx.translate(x, y);
-        ctx.beginPath();
-        ctx.moveTo(0, -14);
-        ctx.lineTo(10, 11);
-        ctx.lineTo(0, 6);
-        ctx.lineTo(-10, 11);
-        ctx.closePath();
-        ctx.fillStyle = hexToRgba(tint, 0.82);
-        ctx.shadowColor = tint;
+        drawEngineFlame(skin, 0.34 + Math.sin(state.time * 7 + x) * 0.08);
+        traceShipPath(0.7);
+        ctx.fillStyle = skin.hull;
+        ctx.shadowColor = skin.accent;
         ctx.shadowBlur = 14;
         ctx.fill();
         ctx.shadowBlur = 0;
         ctx.beginPath();
-        ctx.arc(0, 0, 18, 0, TAU);
-        ctx.strokeStyle = hexToRgba(tint, 0.28);
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        ctx.moveTo(0, -10.5);
+        ctx.lineTo(4.4, 4);
+        ctx.lineTo(0, 1.6);
+        ctx.lineTo(-4.4, 4);
+        ctx.closePath();
+        ctx.fillStyle = skin.accent;
+        ctx.fill();
         ctx.restore();
+        drawSkinHalo(x, y, 14, skin, 0.72);
         ctx.save();
         ctx.font = "700 10px 'Segoe UI', sans-serif";
         ctx.textAlign = "center";
@@ -4630,23 +5372,23 @@
         const age = Math.min(0.24, Math.max(0, (now - bullet.at) / 1000));
         const x = bullet.x + bullet.vx * age;
         const y = bullet.y + bullet.vy * age;
-        const tint = bullet.color || "#58e6d9";
-        const tail = 0.026;
-        ctx.save();
-        ctx.strokeStyle = hexToRgba(tint, 0.36);
-        ctx.lineWidth = bullet.boosted ? 3 : 2;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(x - bullet.vx * tail, y - bullet.vy * tail);
-        ctx.lineTo(x, y);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(x, y, bullet.boosted ? 4.2 : 3, 0, TAU);
-        ctx.fillStyle = tint;
-        ctx.shadowColor = tint;
-        ctx.shadowBlur = bullet.boosted ? 15 : 10;
-        ctx.fill();
-        ctx.restore();
+        const trail = [];
+        for (let i = 1; i <= 4; i += 1) {
+          trail.push({
+            x: x - bullet.vx * 0.007 * i,
+            y: y - bullet.vy * 0.007 * i
+          });
+        }
+        drawBullet({
+          x,
+          y,
+          vx: bullet.vx,
+          vy: bullet.vy,
+          radius: bullet.boosted ? 4.2 : 3,
+          boosted: bullet.boosted,
+          skin: bullet.skin,
+          trail
+        });
       }
 
       function draw() {
@@ -4823,6 +5565,7 @@
         const keyTarget = event.target;
         const typing = keyTarget instanceof HTMLElement && (keyTarget.tagName === "INPUT" || keyTarget.tagName === "TEXTAREA");
         const boardOpen = !leaderboardScreen.classList.contains("hidden");
+        const skinOpen = !skinScreen.classList.contains("hidden");
         if (typing) {
           if (boardOpen && event.code === "Enter") {
             event.preventDefault();
@@ -4835,6 +5578,13 @@
           if (event.code === "Space" || event.code === "Escape" || event.code === "KeyP") {
             event.preventDefault();
             closeBoard();
+          }
+          return;
+        }
+        if (skinOpen) {
+          if (event.code === "Space" || event.code === "Escape" || event.code === "KeyP") {
+            event.preventDefault();
+            closeSkins();
           }
           return;
         }
@@ -4879,6 +5629,13 @@
       document.getElementById("lb-open-start").addEventListener("click", openBoard);
       document.getElementById("lb-open-end").addEventListener("click", openBoard);
       document.getElementById("lb-close").addEventListener("click", closeBoard);
+      document.getElementById("skin-open-start").addEventListener("click", openSkins);
+      document.getElementById("skin-open-pause").addEventListener("click", openSkins);
+      document.getElementById("skin-close").addEventListener("click", closeSkins);
+      skinListEl.addEventListener("click", (event) => {
+        const option = event.target.closest(".skin-option");
+        if (option) equipSkin(option.dataset.skin);
+      });
       modeRowEl.addEventListener("click", (event) => {
         const btn = event.target.closest(".mode-btn");
         if (!btn) return;
@@ -4913,6 +5670,9 @@
       document.getElementById("mode-btn").addEventListener("click", returnHome);
       leaderboardScreen.addEventListener("click", (event) => {
         if (event.target === leaderboardScreen) closeBoard();
+      });
+      skinScreen.addEventListener("click", (event) => {
+        if (event.target === skinScreen) closeSkins();
       });
       lbNameEl.addEventListener("input", () => {
         const next = lbNameEl.value.trim().slice(0, 12);
