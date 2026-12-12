@@ -1003,6 +1003,14 @@
       display: none;
     }
 
+    .lb-more {
+      margin-top: 10px;
+    }
+
+    .lb-more[hidden] {
+      display: none;
+    }
+
     .lb-foot {
       margin: 14px 0 0;
       color: #6d8794;
@@ -1069,6 +1077,77 @@
       flex-direction: column;
       gap: 5px;
       pointer-events: none;
+    }
+
+    .skill-hud {
+      position: absolute;
+      z-index: 4;
+      top: 92px;
+      left: max(14px, env(safe-area-inset-left));
+      display: none;
+      max-width: min(230px, 48vw);
+      flex-wrap: wrap;
+      gap: 5px;
+      pointer-events: none;
+    }
+
+    .skill-chip {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 58px;
+      height: 25px;
+      padding: 0 7px;
+      overflow: hidden;
+      border: 1px solid rgba(159, 232, 255, 0.2);
+      border-radius: 7px;
+      background: rgba(7, 18, 26, 0.72);
+      color: var(--text);
+      font-size: 10px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .skill-chip b {
+      color: var(--gold);
+      font-size: 9px;
+    }
+
+    .skill-chip .skill-glyph {
+      flex: 0 0 auto;
+      color: currentColor;
+      font-size: 12px;
+      line-height: 1;
+      text-shadow: 0 0 8px currentColor;
+    }
+
+    .skill-chip .skill-name {
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .skill-chip .skill-time {
+      min-width: 24px;
+      color: var(--muted);
+      text-align: right;
+      font-size: 9px;
+      font-style: normal;
+    }
+
+    .skill-chip i {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2px;
+      background: currentColor;
+      opacity: 0.65;
+    }
+
+    #game.arena-play .skill-hud {
+      top: 82px;
     }
 
     .mp-row {
@@ -1147,6 +1226,58 @@
 
     .mp-result-row .mp-pts {
       margin-left: auto;
+    }
+
+    .run-summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin: 0 0 16px;
+      text-align: left;
+    }
+
+    .run-summary[hidden] {
+      display: none;
+    }
+
+    .run-stat {
+      min-width: 0;
+      padding: 9px 10px;
+      border: 1px solid rgba(159, 232, 255, 0.12);
+      border-radius: 8px;
+      background: rgba(9, 25, 36, 0.5);
+    }
+
+    .run-stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .run-stat strong {
+      display: block;
+      margin-top: 3px;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .run-breakdown {
+      grid-column: 1 / -1;
+      padding: 9px 10px;
+      border: 1px solid rgba(255, 200, 87, 0.14);
+      border-radius: 8px;
+      background: rgba(22, 20, 10, 0.34);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.65;
     }
 
     .lb-tabs {
@@ -1510,6 +1641,7 @@
       </div>
 
       <div class="mp-board" id="mp-board" aria-hidden="true"></div>
+      <div class="skill-hud" id="skill-hud" aria-hidden="true"></div>
 
       <div class="bottom">
         <div class="shield-panel">
@@ -1614,6 +1746,7 @@
         <div class="new-best" id="new-best" hidden>NEW RECORD</div>
         <div class="rank-note" id="end-rank" hidden></div>
         <ol class="mp-results" id="mp-results" hidden></ol>
+        <div class="run-summary" id="run-summary" hidden></div>
         <button class="start-btn" id="restart-btn" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>
           <span>再次出发</span>
@@ -1706,6 +1839,9 @@
         </div>
         <ol class="lb-list" id="lb-list"></ol>
         <p class="lb-empty" id="lb-empty" hidden>还没有记录，先出一航吧</p>
+        <button class="ghost-btn lb-more" id="lb-more" type="button" hidden>
+          <span id="lb-more-label">加载更多</span>
+        </button>
         <p class="lb-foot">成绩云端互通；登录账户后战绩绑定账号</p>
         <button class="ghost-btn" id="lb-close" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -1824,11 +1960,15 @@
       const leaderboardScreen = document.getElementById("leaderboard-screen");
       const lbListEl = document.getElementById("lb-list");
       const lbEmptyEl = document.getElementById("lb-empty");
+      const lbMoreBtn = document.getElementById("lb-more");
+      const lbMoreLabelEl = document.getElementById("lb-more-label");
       const lbNameEl = document.getElementById("lb-name");
       const endRankEl = document.getElementById("end-rank");
       const bottomEl = document.querySelector(".bottom");
       const mpBoardEl = document.getElementById("mp-board");
+      const skillHudEl = document.getElementById("skill-hud");
       const mpResultsEl = document.getElementById("mp-results");
+      const runSummaryEl = document.getElementById("run-summary");
       const modeRowEl = document.getElementById("mode-row");
       const modeBtns = [...document.querySelectorAll(".mode-btn")];
       const lbTabsEl = document.getElementById("lb-tabs");
@@ -1848,10 +1988,12 @@
       const STORAGE_KEY = "starfall-arcade-v1";
       const LB_KEY = "starfall-leaderboard-v1";
       const LB_MAX = 1000;
+      const LB_PAGE = 100;
       const MP_COUNT_KEY = "starfall-player-count";
       const board = { nickname: "", scores: [] };
       let lastRunTs = 0;
       let lbMode = 1;
+      let lbVisibleLimit = LB_PAGE;
       const state = {
         mode: "menu",
         time: 0,
@@ -1865,6 +2007,8 @@
         nextWaveAt: 22,
         spawnTimer: 0,
         slowTimer: 0,
+        frostTimer: 0,
+        dropDryTimer: 0,
         dangerBeat: 0,
         hitSlow: 0,
         hitFlash: 0,
@@ -1872,6 +2016,10 @@
         bossWave: 0,
         nextBossWave: 5,
         bossSpawnCount: 0,
+        lowFx: false,
+        slowFrames: 0,
+        smoothFrames: 0,
+        runStats: makeRunStats(),
         playerCount: 1,
         equippedSkin: "star",
         dpr: 1,
@@ -2119,6 +2267,10 @@
           dashCd: 0,
           chargeTimer: 0,
           charging: 0,
+          skills: {},
+          skillTimers: {},
+          wingmanCd: 0,
+          missileCd: 0,
           fireTimer: 0,
           pulseCooldown: 0,
           pulseMax: 7,
@@ -2127,6 +2279,19 @@
           pointerY: 0,
           pointerId: null
         };
+      }
+
+      function skillRank(pl, id) {
+        return pl && pl.skills ? Number(pl.skills[id]) || 0 : 0;
+      }
+
+      function skillActive(pl, id) {
+        return skillRank(pl, id) > 0 && Number(pl.skillTimers && pl.skillTimers[id]) > 0;
+      }
+
+      function skillDuration(id, rank) {
+        const base = POWERUPS[id] && POWERUPS[id].duration ? POWERUPS[id].duration : 6;
+        return base * (1 + (Math.max(1, rank) - 1) * 0.4);
       }
 
       function alivePlayers() {
@@ -2164,11 +2329,12 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const SB_REST = "https://jxopmbdhxzgvludhbnoz.supabase.co/rest/v1/leaderboard_runs";
       let cloudBoardCache = {};
+      let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v32";
+      const ARENA_BUILD = "v33";
       const ARENA_STATE_MS = 50;
-      const ARENA_WORLD_MS = 60;
+      const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
       const ARENA_RTC_RETRY_MS = 12000;
       const ARENA_RTC_CONFIG = {
@@ -2673,17 +2839,41 @@
         const en = [];
         for (const e of enemies) {
           if (e.dead) continue;
-          en.push([e.id, Math.round(e.x), Math.round(e.y), e.size, e.hp, Math.round(e.radius), Math.round(e.vx), Math.round(e.vy)]);
-          en.push([e.id, Math.round(e.x), Math.round(e.y), e.size, e.hp, Math.round(e.radius), Math.round(e.vx), Math.round(e.vy), e.type || "grunt"]);
+          en.push([
+            e.id,
+            Math.round(e.x),
+            Math.round(e.y),
+            e.size,
+            e.hp,
+            Math.round(e.radius),
+            Math.round(e.vx),
+            Math.round(e.vy),
+            e.type || "grunt",
+            e.maxHp,
+            e.bossLevel || 0,
+            Math.round((e.frostTimer || 0) * 10) / 10
+          ]);
         }
         const fb = [];
-        for (const s of foeBullets) fb.push([Math.round(s.x), Math.round(s.y), Math.round(s.vx), Math.round(s.vy)]);
+        for (const s of foeBullets) {
+          fb.push([
+            s.bid || 0,
+            Math.round(s.x),
+            Math.round(s.y),
+            Math.round(s.vx),
+            Math.round(s.vy),
+            s.radius,
+            s.style || "",
+            s.color || "#ff6f61",
+            s.spin || 0
+          ]);
+        }
         const pw = [];
         for (const p of powerups) if (!p.taken) pw.push([p.id, Math.round(p.x), Math.round(p.y), p.kind]);
         return { w: state.wave, en, fb, pw, ph: state.mode };
       }
 
-      function arenaMakeEnemy(id, x, y, size, hp, radius, vx, vy, type) {
+      function arenaMakeEnemy(id, x, y, size, hp, radius, vx, vy, type, maxHp, bossLevel) {
         return {
           id,
           x,
@@ -2692,9 +2882,10 @@
           vy: vy || 0,
           radius,
           hp,
-          maxHp: size === "boss" ? hp : size === "large" ? 5 : size === "medium" ? 3 : 1,
+          maxHp: Number(maxHp) > 0 ? Number(maxHp) : size === "boss" ? hp : size === "large" ? 5 : size === "medium" ? 3 : 1,
           size,
           type: type || "grunt",
+          bossLevel: Number(bossLevel) || 0,
           angle: 0,
           spin: 0,
           seed: (Number(id) || 1) * 13 % 100,
@@ -2716,22 +2907,26 @@
         if (!snap || ARENA.isHost) return;
         const k = Math.min(1, dt * 16);
         const ids = new Set();
+        const enemyById = new Map(enemies.map((enemy) => [enemy.id, enemy]));
         for (const row of snap.en || []) {
           const id = row[0];
           if (id === undefined || id === null) continue;
           ids.add(id);
-          let e = null;
-          for (const item of enemies) if (item.id === id) { e = item; break; }
+          let e = enemyById.get(id) || null;
           if (!e) {
-            e = arenaMakeEnemy(id, row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8]);
+            e = arenaMakeEnemy(id, row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9], row[10]);
             enemies.push(e);
+            enemyById.set(id, e);
           } else {
             e.x += (row[1] - e.x) * k;
             e.y += (row[2] - e.y) * k;
             e.hp = row[4];
+            if (Number(row[9]) > 0) e.maxHp = Number(row[9]);
             e.radius = row[5];
             if (Number.isFinite(row[6])) e.vx = row[6];
             if (Number.isFinite(row[7])) e.vy = row[7];
+            if (Number(row[10]) > 0) e.bossLevel = Number(row[10]);
+            e.frostTimer = Number(row[11]) || 0;
           }
         }
         if (ids.size || snap.en) enemies = enemies.filter((e) => e.dead || ids.has(e.id));
@@ -2744,14 +2939,36 @@
         }
         if (hostWave !== state.wave) state.wave = hostWave;
         const shots = snap.fb || [];
-        if (shots.length !== foeBullets.length) {
-          foeBullets = shots.map((s) => ({ x: s[0], y: s[1], vx: s[2], vy: s[3], radius: 5, life: 8, trail: [] }));
-        } else {
-          for (let i = 0; i < shots.length; i += 1) {
-            foeBullets[i].x += (shots[i][0] - foeBullets[i].x) * k;
-            foeBullets[i].y += (shots[i][1] - foeBullets[i].y) * k;
+        const shotById = new Map(foeBullets.map((shot) => [shot.bid, shot]));
+        foeBullets = shots.map((row) => {
+          const id = row[0];
+          let shot = shotById.get(id);
+          if (!shot) {
+            shot = {
+              bid: id,
+              x: row[1],
+              y: row[2],
+              vx: row[3],
+              vy: row[4],
+              radius: Number(row[5]) || 5,
+              style: row[6] || "",
+              color: row[7] || "#ff6f61",
+              spin: Number(row[8]) || 0,
+              life: 8,
+              trail: []
+            };
+          } else {
+            shot.x += (row[1] - shot.x) * k;
+            shot.y += (row[2] - shot.y) * k;
+            shot.vx = row[3];
+            shot.vy = row[4];
+            shot.radius = Number(row[5]) || shot.radius;
+            shot.style = row[6] || shot.style;
+            shot.color = row[7] || shot.color;
+            shot.spin = Number(row[8]) || 0;
           }
-        }
+          return shot;
+        });
         const pids = new Set();
         for (const row of snap.pw || []) {
           const id = row[0];
@@ -2982,6 +3199,30 @@
           if (!ARENA.isHost || !Array.isArray(data.ids)) return;
           for (const p of powerups) if (data.ids.indexOf(p.id) > -1) p.taken = true;
           powerups = powerups.filter((p) => !p.taken);
+          return;
+        }
+        if (event === "frost") {
+          const duration = clamp(Number(data.d) || 0, 0, 30);
+          if (duration > 0) state.frostTimer = Math.max(state.frostTimer, duration);
+          return;
+        }
+        if (event === "reward") {
+          if (ARENA.isHost || !SKILLS[data.kind]) return;
+          const rank = clamp(Math.floor(Number(data.rank) || 1), 1, 3);
+          for (const pl of players) {
+            if (pl.alive) grantSkill(pl, data.kind, rank, true);
+          }
+          return;
+        }
+        if (event === "reflect") {
+          if (!ARENA.isHost || !Array.isArray(data.ids)) return;
+          const reflected = new Set(data.ids.map((id) => Number(id)));
+          for (const shot of foeBullets) {
+            if (!reflected.has(Number(shot.bid))) continue;
+            shot.life = 0;
+            spawnBurst(shot.x, shot.y, "#9ff5ff", 4, 90);
+          }
+          foeBullets = foeBullets.filter((shot) => shot.life > 0);
           return;
         }
         if (event === "bye") {
@@ -3410,7 +3651,11 @@
       let floaters = [];
       let powerups = [];
       let foeBullets = [];
+      let missiles = [];
+      let gravityWells = [];
+      let lightningArcs = [];
       let enemySeq = 0;
+      let foeBulletSeq = 0;
       let powerSeq = 0;
       let bulletSeq = 0;
       let audio = null;
@@ -3420,6 +3665,41 @@
       let bossMusicLevel = 1;
       let bossMusicUrgent = false;
       let toastTimer = 0;
+      let toastQueue = [];
+      let toastActive = false;
+      let lastHudAt = -1000;
+      let skillHudSig = "";
+
+      function makeRunStats() {
+        return {
+          kills: 0,
+          bossDamage: 0,
+          maxCombo: 0,
+          skills: new Set(),
+          breakdown: {
+            kills: 0,
+            shards: 0,
+            graze: 0,
+            wave: 0,
+            bonus: 0,
+            skills: 0
+          }
+        };
+      }
+
+      function addRunScore(pl, amount, kind) {
+        if (!pl || !Number.isFinite(amount) || amount === 0) return;
+        pl.score += amount;
+        const breakdown = state.runStats.breakdown;
+        if (breakdown && Object.prototype.hasOwnProperty.call(breakdown, kind)) {
+          breakdown[kind] += amount;
+        }
+      }
+
+      function trackRunCombo(pl) {
+        if (!pl) return;
+        state.runStats.maxCombo = Math.max(state.runStats.maxCombo, Number(pl.combo) || 0);
+      }
 
       function loadRecord() {
         try {
@@ -3640,19 +3920,46 @@
               ...(loadAuth() && loadAuth().user_id ? { user_id: loadAuth().user_id } : {})
             })
           });
+          cloudBoardCache[mode] = [];
+          cloudBoardMeta[mode] = { loaded: 0, exhausted: false };
         } catch (e) { /* cloud board is best-effort */ }
       }
 
-      async function fetchCloudBoard(mode) {
+      async function fetchCloudBoard(mode, offset = 0, limit = LB_PAGE) {
+        const key = mode || 1;
+        const start = clamp(Math.floor(Number(offset) || 0), 0, LB_MAX);
+        const take = clamp(Math.floor(Number(limit) || LB_PAGE), 1, LB_PAGE);
+        if (start >= LB_MAX) {
+          cloudBoardMeta[key] = { loaded: LB_MAX, exhausted: true };
+          return [];
+        }
         try {
-          const res = await fetch(`${SB_REST}?select=*&mode=eq.${mode || 1}&order=score.desc,ts.desc&limit=1000`, {
+          const res = await fetch(`${SB_REST}?select=*&mode=eq.${key}&order=score.desc,ts.desc&limit=${take}&offset=${start}`, {
             headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY }
           });
-          if (!res.ok) return [];
+          if (!res.ok) {
+            cloudBoardMeta[key] = { loaded: start, exhausted: true };
+            return [];
+          }
           const rows = await res.json();
-          cloudBoardCache[mode || 1] = Array.isArray(rows) ? rows : [];
-          return cloudBoardCache[mode || 1];
+          const clean = Array.isArray(rows) ? rows : [];
+          const cached = start === 0 ? [] : (cloudBoardCache[key] || []);
+          const seen = new Set(cached.map((row) => `${row.name}|${row.score}|${row.ts}`));
+          for (const row of clean) {
+            const id = `${row.name}|${row.score}|${row.ts}`;
+            if (!seen.has(id)) {
+              seen.add(id);
+              cached.push(row);
+            }
+          }
+          cloudBoardCache[key] = cached.slice(0, LB_MAX);
+          cloudBoardMeta[key] = {
+            loaded: Math.min(LB_MAX, start + clean.length),
+            exhausted: clean.length < take || start + clean.length >= LB_MAX
+          };
+          return clean;
         } catch (e) {
+          cloudBoardMeta[key] = { loaded: start, exhausted: true };
           return [];
         }
       }
@@ -3720,10 +4027,29 @@
         return board.scores.filter((row) => (row.mode || 1) === mode);
       }
 
+      function mergeCloudRows(cloudRows, mode) {
+        if (!Array.isArray(cloudRows) || cloudRows.length === 0) return;
+        const seen = new Set(board.scores.map((row) => `${row.name}|${row.score}|${row.ts}`));
+        for (const cloudRow of cloudRows) {
+          const key = `${cloudRow.name}|${cloudRow.score}|${cloudRow.ts}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          board.scores.push({
+            name: String(cloudRow.name || "飞行员").slice(0, 12),
+            score: Math.max(0, Math.floor(Number(cloudRow.score) || 0)),
+            wave: Math.max(1, Math.floor(Number(cloudRow.wave) || 1)),
+            mode: Number(cloudRow.mode) || mode,
+            ts: Number(cloudRow.ts) || 0
+          });
+        }
+        board.scores.sort((a, b) => b.score - a.score || b.ts - a.ts);
+      }
+
       function renderBoard() {
-        const rows = boardRows(lbMode);
+        const allRows = boardRows(lbMode);
+        const rows = allRows.slice(0, lbVisibleLimit);
         lbListEl.textContent = "";
-        lbEmptyEl.hidden = rows.length > 0;
+        lbEmptyEl.hidden = allRows.length > 0;
         rows.forEach((row, index) => {
           const li = document.createElement("li");
           li.className = row.ts && row.ts === lastRunTs ? "lb-row me" : "lb-row";
@@ -3751,6 +4077,10 @@
           li.append(rank, name, date, wave, score);
           lbListEl.appendChild(li);
         });
+        const meta = cloudBoardMeta[lbMode] || { loaded: 0, exhausted: false };
+        lbMoreBtn.hidden = allRows.length <= lbVisibleLimit && meta.exhausted;
+        lbMoreBtn.disabled = false;
+        lbMoreLabelEl.textContent = lbVisibleLimit >= LB_MAX ? "已显示全部" : "加载更多";
         lbTabsEl.querySelectorAll(".lb-tab").forEach((tab) => {
           tab.classList.toggle("on", Number(tab.dataset.mode) === lbMode);
         });
@@ -3758,17 +4088,36 @@
 
       async function openBoard() {
         lbMode = ARENA.on ? 7 : state.playerCount;
-        const cloudRows = await fetchCloudBoard(lbMode);
-        if (cloudRows.length) {
-          const seen = new Set(board.scores.map((r) => `${r.name}|${r.score}|${r.ts}`));
-          for (const cr of cloudRows) {
-            const key = `${cr.name}|${cr.score}|${cr.ts}`;
-            if (!seen.has(key)) board.scores.push({ name: cr.name, score: cr.score, wave: cr.wave, mode: cr.mode || lbMode, ts: cr.ts });
-          }
-          board.scores.sort((a, b) => b.score - a.score || b.ts - a.ts);
-        }
+        lbVisibleLimit = LB_PAGE;
+        const cloudRows = await fetchCloudBoard(lbMode, 0, LB_PAGE);
+        mergeCloudRows(cloudRows, lbMode);
         renderBoard();
         leaderboardScreen.classList.remove("hidden");
+      }
+
+      async function switchBoardMode(mode) {
+        lbMode = clamp(Math.floor(Number(mode) || 1), 1, 7);
+        lbVisibleLimit = LB_PAGE;
+        renderBoard();
+        const cloudRows = await fetchCloudBoard(lbMode, 0, LB_PAGE);
+        if (lbMode !== mode) return;
+        mergeCloudRows(cloudRows, lbMode);
+        renderBoard();
+      }
+
+      async function loadMoreBoard() {
+        if (lbMoreBtn.disabled) return;
+        const mode = lbMode;
+        const meta = cloudBoardMeta[mode] || { loaded: 0, exhausted: false };
+        lbMoreBtn.disabled = true;
+        lbMoreLabelEl.textContent = "加载中";
+        if (!meta.exhausted && meta.loaded < LB_MAX) {
+          const cloudRows = await fetchCloudBoard(mode, meta.loaded, LB_PAGE);
+          if (lbMode !== mode) return;
+          mergeCloudRows(cloudRows, mode);
+        }
+        lbVisibleLimit = Math.min(LB_MAX, lbVisibleLimit + LB_PAGE);
+        if (lbMode === mode) renderBoard();
       }
 
       function closeBoard() {
@@ -3865,6 +4214,8 @@
         state.nextWaveAt = 22;
         state.spawnTimer = 0.8;
         state.slowTimer = 0;
+        state.frostTimer = 0;
+        state.dropDryTimer = 0;
         state.dangerBeat = 0;
         state.hitSlow = 0;
         state.hitFlash = 0;
@@ -3872,19 +4223,27 @@
         state.bossWave = 0;
         state.nextBossWave = 5;
         state.bossSpawnCount = 0;
+        state.runStats = makeRunStats();
+        runSummaryEl.hidden = true;
+        runSummaryEl.textContent = "";
+        skillHudSig = "";
         stopBossMusic();
         enemies = [];
         bullets = [];
         foeBullets = [];
+        foeBulletSeq = 0;
         if (ARENA.on) ARENA.remoteBullets.clear();
         shards = [];
         particles = [];
         shockwaves = [];
         floaters = [];
         powerups = [];
+        missiles = [];
+        gravityWells = [];
+        lightningArcs = [];
         buildPlayers(state.playerCount);
         renderMpBoard();
-        updateHud();
+        updateHud(true);
       }
 
       function renderMpBoard() {
@@ -3954,6 +4313,42 @@
         state.frameId = requestAnimationFrame(loop);
       }
 
+      function renderRunSummary() {
+        if (!runSummaryEl) return;
+        const stats = state.runStats;
+        const breakdown = stats.breakdown || {};
+        runSummaryEl.textContent = "";
+        const addStat = (label, value) => {
+          const item = document.createElement("div");
+          item.className = "run-stat";
+          const caption = document.createElement("span");
+          caption.textContent = label;
+          const strong = document.createElement("strong");
+          strong.textContent = value;
+          item.append(caption, strong);
+          runSummaryEl.appendChild(item);
+        };
+        addStat("击破", `${stats.kills} 架`);
+        addStat("Boss 伤害", formatScore(Math.round(stats.bossDamage)));
+        addStat("最高连击", `× ${stats.maxCombo}`);
+        addStat("战斗技能", `${stats.skills.size} / ${SKILL_IDS.length}`);
+        const parts = [
+          ["击破", breakdown.kills],
+          ["碎片", breakdown.shards],
+          ["险过", breakdown.graze],
+          ["波次", breakdown.wave],
+          ["奖励", breakdown.bonus],
+          ["技能转化", breakdown.skills]
+        ]
+          .filter((part) => Number(part[1]) > 0)
+          .map((part) => `${part[0]} ${formatScore(Math.round(part[1]))}`);
+        const scoreLine = document.createElement("div");
+        scoreLine.className = "run-breakdown";
+        scoreLine.textContent = parts.length ? `分数构成：${parts.join(" · ")}` : "分数构成：本局暂无得分";
+        runSummaryEl.appendChild(scoreLine);
+        runSummaryEl.hidden = false;
+      }
+
       function endGame() {
         if (state.mode !== "playing") return;
         state.mode = "over";
@@ -3961,6 +4356,7 @@
         playSound("end");
         state.slowTimer = 0;
         waveEl.classList.remove("warn");
+        skillHudEl.style.display = "none";
 
         const sorted = [...players].sort((a, b) => b.score - a.score);
         const winner = sorted[0];
@@ -4066,6 +4462,7 @@
             mpResultsEl.appendChild(li);
           }
         }
+        renderRunSummary();
         finalScoreEl.textContent = formatScore(winner.score);
         endNoteEl.textContent = `到达波次 ${String(state.wave).padStart(2, "0")}`;
         setTimeout(() => endScreen.classList.remove("hidden"), 500);
@@ -4178,6 +4575,29 @@
         }
         if (kind === "foeshoot") {
           tone(200, 0.09, "sawtooth", 0.01, -70);
+        }
+        if (kind === "skill") {
+          tone(520, 0.11, "triangle", 0.02, 220);
+          tone(780, 0.14, "sine", 0.016, 180, 0.06);
+          tone(1040, 0.18, "sine", 0.012, 140, 0.13);
+        }
+        if (kind === "chain") {
+          tone(1480, 0.045, "square", 0.006, -680);
+          tone(920, 0.07, "sawtooth", 0.007, -340, 0.025);
+        }
+        if (kind === "wingman") {
+          tone(760, 0.045, "triangle", 0.0045, -120);
+        }
+        if (kind === "missile") {
+          tone(480, 0.08, "square", 0.008, 90);
+          setTimeout(() => tone(720, 0.07, "triangle", 0.007, -80), 70);
+        }
+        if (kind === "gravity") {
+          tone(72, 0.6, "sawtooth", 0.025, -24);
+          tone(144, 0.42, "sine", 0.012, -60, 0.08);
+        }
+        if (kind === "reflect") {
+          tone(1240, 0.055, "triangle", 0.009, -420);
         }
         if (kind === "boss") {
           tone(92, 0.52, "sawtooth", 0.032, -34);
@@ -4392,8 +4812,24 @@
         split: { color: "#7dedad", weight: 18 },
         dash: { color: "#58e6d9", weight: 16 },
         charge: { color: "#ffd166", weight: 14 },
-        heal: { color: "#ff9ff3", weight: 12 }
+        heal: { color: "#ff9ff3", weight: 12 },
+        chain: { color: "#a8f0ff", weight: 20, skill: true, duration: 10 },
+        wingman: { color: "#7dedad", weight: 18, skill: true, duration: 12 },
+        reflect: { color: "#9ff5ff", weight: 16, skill: true, duration: 5 },
+        gravity: { color: "#c8b8ff", weight: 15, skill: true, duration: 3.5 },
+        missile: { color: "#ffc857", weight: 17, skill: true, duration: 10 },
+        frost: { color: "#8fdcff", weight: 16, skill: true, duration: 6 }
       };
+      const COMMON_POWERUPS = ["shield", "rapid", "slow", "vacuum", "overload", "split", "dash", "charge", "heal"];
+      const SKILLS = {
+        chain: { name: "雷霆链", glyph: "雷" },
+        wingman: { name: "双子僚机", glyph: "机" },
+        reflect: { name: "镜面力场", glyph: "镜" },
+        gravity: { name: "奇点坍缩", glyph: "洞" },
+        missile: { name: "猎杀导弹", glyph: "弹" },
+        frost: { name: "霜冻弹幕", glyph: "冰" }
+      };
+      const SKILL_IDS = Object.keys(SKILLS);
 
       const ENEMY_TYPES = {
         grunt: { color: "#78d8ee", fill: "rgba(25, 67, 78, 0.84)", points: 6, score: 40, shards: 1, shoots: false },
@@ -4482,12 +4918,9 @@
         return { angles: [-0.34, -0.17, 0, 0.17, 0.34], speed: 1, radius: 7, spin: 0 };
       }
 
-      function maybeDropPowerup(enemy) {
-        if (powerups.length >= 4) return;
-        const chance = enemy.size === "large" ? 0.22 : enemy.size === "medium" ? 0.1 : 0.03;
-        if (Math.random() > chance) return;
+      function chooseCommonPowerup() {
         const anyHurt = players.some((pl) => pl.alive && pl.shields < pl.maxShields);
-        const kinds = Object.keys(POWERUPS).filter((k) => k !== "shield" || anyHurt);
+        const kinds = COMMON_POWERUPS.filter((k) => k !== "shield" || anyHurt);
         const total = kinds.reduce((sum, k) => sum + POWERUPS[k].weight, 0);
         let roll = Math.random() * total;
         let kind = kinds[kinds.length - 1];
@@ -4498,25 +4931,116 @@
             break;
           }
         }
+        return kind;
+      }
+
+      function spawnPowerupAt(kind, x, y, life = 9) {
         const angle = rand(0, TAU);
         const speed = rand(20, 55);
         powerups.push({
           id: (powerSeq += 1),
-          x: enemy.x,
-          y: enemy.y,
+          x,
+          y,
           kind,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           radius: 11,
-          life: 9,
+          life,
           angle: rand(0, TAU),
           spin: rand(-1.8, 1.8),
           pulse: rand(0, TAU)
         });
       }
 
-      function spawnBurst(x, y, color, count = 10, speed = 130) {
+      function maybeDropPowerup(enemy) {
+        if (powerups.length >= 5) return;
+        const forced = state.dropDryTimer >= 25 && enemy.size !== "small";
+        const chance = enemy.size === "large" ? 0.18 : enemy.size === "medium" ? 0.07 : 0.015;
+        if (!forced && Math.random() > chance) return;
+        state.dropDryTimer = 0;
+        spawnPowerupAt(chooseCommonPowerup(), enemy.x, enemy.y);
+      }
+
+      function activateGravityWell(pl, rank) {
+        gravityWells.push({
+          owner: pl.index,
+          x: clamp(pl.x, 80, state.width - 80),
+          y: clamp(pl.y - 150, 90, state.height - 90),
+          radius: 78 + rank * 20,
+          life: 3.5,
+          maxLife: 3.5,
+          angle: 0,
+          rank
+        });
+        if (gravityWells.length > 4) gravityWells.shift();
+      }
+
+      function grantSkill(pl, id, rank = 1, announce = true) {
+        if (!pl || !pl.alive || !SKILLS[id]) return;
+        const current = skillRank(pl, id);
+        const next = Math.min(3, current + Math.max(1, rank));
+        if (current >= 3) {
+          addRunScore(pl, 500, "skills");
+          if (announce) showToast(`${SKILLS[id].name} 已满级，转化 +500`, 2);
+          return;
+        }
+        pl.skills[id] = next;
+        pl.skillTimers[id] = Math.max(Number(pl.skillTimers[id]) || 0, skillDuration(id, next));
+        state.runStats.skills.add(id);
+        if (id === "gravity") activateGravityWell(pl, next);
+        if (id === "frost") {
+          const duration = skillDuration(id, next);
+          state.frostTimer = Math.max(state.frostTimer, duration);
+          if (ARENA.on && ARENA.joined && ARENA.isHost) arenaEmit("frost", { d: duration });
+        }
+        if (id === "wingman") pl.wingmanCd = 0;
+        if (id === "missile") pl.missileCd = 0;
+        const def = POWERUPS[id];
+        spawnBurst(pl.x, pl.y, def.color, 22, 180);
+        addShockwave(pl.x, pl.y, def.color, 120 + next * 18, 2 + next * 0.5);
+        addFloater(pl.x, pl.y - 42, current ? `${SKILLS[id].name} R${next}` : SKILLS[id].name, def.color);
+        if (announce) {
+          const stateWord = current ? "升级" : "获得";
+          showToast(`${state.playerCount > 1 ? `${pl.index + 1}P ` : ""}${stateWord} ${SKILLS[id].name} R${next}`, 2, 1800);
+        }
+        playSound("skill");
+        updateHud(true);
+      }
+
+      function grantBossSkillReward(enemy) {
+        const level = enemy.bossLevel || 1;
+        let rank = 1;
+        if (level >= 11 && Math.random() < 0.2) rank = 3;
+        else if (level >= 6 && Math.random() < 0.35) rank = 2;
+        const kind = SKILL_IDS[Math.floor(Math.random() * SKILL_IDS.length)];
+        for (const pl of players) {
+          if (pl.alive) grantSkill(pl, kind, rank, true);
+        }
+        if (ARENA.on && ARENA.joined && ARENA.isHost) {
+          arenaEmit("reward", { kind, rank });
+        }
+      }
+
+      function spawnBossSupplies(enemy, count = 3) {
         for (let i = 0; i < count; i += 1) {
+          if (powerups.length >= 8) break;
+          const angle = (i / Math.max(1, count)) * TAU + rand(-0.3, 0.3);
+          const distance = rand(18, 46);
+          spawnPowerupAt(
+            chooseCommonPowerup(),
+            enemy.x + Math.cos(angle) * distance,
+            enemy.y + Math.sin(angle) * distance,
+            11
+          );
+        }
+        state.dropDryTimer = 0;
+      }
+
+      function spawnBurst(x, y, color, count = 10, speed = 130) {
+        const budget = state.lowFx ? Math.ceil(count * 0.42) : count;
+        const available = Math.max(0, (state.lowFx ? 220 : 420) - particles.length);
+        const actual = Math.min(budget, available);
+        for (let i = 0; i < actual; i += 1) {
           const angle = rand(0, TAU);
           const velocity = rand(speed * 0.35, speed);
           particles.push({
@@ -4541,14 +5065,102 @@
         shockwaves.push({ x, y, radius: 8, maxRadius, life: 0.46, maxLife: 0.46, color, width });
       }
 
-      function showToast(text) {
-        toastEl.textContent = text;
-        toastEl.classList.add("show");
+      function nextToast() {
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1400);
+        if (!toastQueue.length) {
+          toastActive = false;
+          toastEl.classList.remove("show");
+          return;
+        }
+        toastActive = true;
+        const item = toastQueue.shift();
+        toastEl.textContent = item.text;
+        toastEl.classList.add("show");
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove("show");
+          setTimeout(nextToast, 120);
+        }, item.duration || 1400);
       }
 
-      function updateHud() {
+      function showToast(text, priority = 0, duration = 1400) {
+        if (!text) return;
+        if (priority >= 2) {
+          toastQueue = [];
+          clearTimeout(toastTimer);
+          toastActive = false;
+        }
+        if (toastQueue.length >= 6) toastQueue.shift();
+        toastQueue.push({ text, priority, duration });
+        if (!toastActive) nextToast();
+      }
+
+      function renderSkillHud() {
+        if (!skillHudEl) return;
+        const visible = state.mode === "playing" || state.mode === "paused";
+        const entries = [];
+        if (visible) {
+          for (const pl of players) {
+            if (!pl.alive || !pl.skillTimers) continue;
+            for (const id of SKILL_IDS) {
+              const remaining = Number(pl.skillTimers[id]) || 0;
+              const rank = skillRank(pl, id);
+              if (rank <= 0 || remaining <= 0) continue;
+              entries.push({
+                id,
+                rank,
+                remaining,
+                duration: skillDuration(id, rank),
+                playerIndex: pl.index
+              });
+            }
+          }
+        }
+        const sig = entries
+          .map((entry) => `${entry.playerIndex}:${entry.id}:${entry.rank}:${Math.ceil(entry.remaining * 10)}`)
+          .join("|");
+        if (sig === skillHudSig) {
+          skillHudEl.style.display = entries.length ? "flex" : "none";
+          return;
+        }
+        skillHudSig = sig;
+        skillHudEl.textContent = "";
+        skillHudEl.style.display = entries.length ? "flex" : "none";
+        for (const entry of entries) {
+          const def = SKILLS[entry.id];
+          const color = POWERUPS[entry.id].color;
+          const chip = document.createElement("div");
+          chip.className = "skill-chip";
+          chip.style.color = color;
+
+          const glyph = document.createElement("span");
+          glyph.className = "skill-glyph";
+          glyph.textContent = def.glyph;
+
+          const name = document.createElement("span");
+          name.className = "skill-name";
+          name.textContent = state.playerCount > 1
+            ? `${entry.playerIndex + 1}P·${def.name}`
+            : def.name;
+
+          const rank = document.createElement("b");
+          rank.textContent = `R${entry.rank}`;
+
+          const time = document.createElement("span");
+          time.className = "skill-time";
+          time.textContent = `${Math.max(0.1, entry.remaining).toFixed(1)}s`;
+
+          const bar = document.createElement("i");
+          bar.style.width = `${clamp((entry.remaining / Math.max(0.1, entry.duration)) * 100, 0, 100)}%`;
+
+          chip.append(glyph, name, rank, time, bar);
+          skillHudEl.appendChild(chip);
+        }
+      }
+
+      function updateHud(force = false) {
+        const now = performance.now();
+        if (!force && now - lastHudAt < 90) return;
+        lastHudAt = now;
         if (state.playerCount === 1) {
           const pl = players[0];
           if (!pl) return;
@@ -4569,6 +5181,7 @@
         }
         gameEl.classList.toggle("arena-play", ARENA.on && state.mode === "playing" && state.playerCount === 1);
         waveEl.textContent = String(state.wave).padStart(2, "0");
+        renderSkillHud();
       }
 
       function enemyTargetable(enemy) {
@@ -4639,6 +5252,217 @@
         pl.thrust = Math.min(1, pl.thrust + 0.14);
       }
 
+      function fireSkillShot(pl, x, y, angle, damage = 1, speed = 560, radius = 2.8, skillKind = "wingman") {
+        bullets.push({
+          bid: (bulletSeq += 1),
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius,
+          damage,
+          pierce: false,
+          boosted: false,
+          owner: pl.index,
+          skin: pl.skin,
+          life: 1.5,
+          trail: [],
+          skillKind
+        });
+      }
+
+      function triggerChain(source, owner, baseDamage) {
+        const rank = skillRank(owner, "chain");
+        if (!rank || !skillActive(owner, "chain")) return;
+        const range = 150 + rank * 24;
+        const targets = enemies
+          .filter((enemy) => enemy !== source && enemyTargetable(enemy) && distanceSq(enemy, source) < range * range)
+          .sort((a, b) => distanceSq(a, source) - distanceSq(b, source))
+          .slice(0, 2 + rank);
+        if (!targets.length) return;
+        const damage = Math.max(1, Math.round(baseDamage * (0.42 + rank * 0.06)));
+        for (const target of targets) {
+          lightningArcs.push({
+            x1: source.x,
+            y1: source.y,
+            x2: target.x,
+            y2: target.y,
+            color: "#a8f0ff",
+            life: 0.24,
+            maxLife: 0.24,
+            seed: rand(0, 100)
+          });
+          damageEnemy(target, damage, true, owner);
+          addFloater(target.x, target.y - target.radius - 4, `链 ${damage}`, "#a8f0ff");
+        }
+        if (lightningArcs.length > 40) lightningArcs.splice(0, lightningArcs.length - 40);
+        playSound("chain");
+      }
+
+      function activeReflector(shot) {
+        for (const pl of players) {
+          if (!pl.alive || !skillActive(pl, "reflect")) continue;
+          const rank = skillRank(pl, "reflect");
+          const radius = 70 + rank * 12;
+          if (distanceSq(pl, shot) < radius * radius) return { pl, rank, radius };
+        }
+        return null;
+      }
+
+      function wingmanPosition(pl, slot, count) {
+        const spread = TAU / Math.max(1, count);
+        const angle = state.time * 1.9 + slot * spread + pl.index * 0.4;
+        const radius = 32 + (slot % 2) * 5;
+        return {
+          x: pl.x + Math.cos(angle) * radius,
+          y: pl.y + Math.sin(angle) * radius,
+          angle
+        };
+      }
+
+      function updateSkillEffects(pl, dt) {
+        if (!pl.alive || !pl.skillTimers) return;
+        for (const id of SKILL_IDS) {
+          if (pl.skillTimers[id] > 0) pl.skillTimers[id] = Math.max(0, pl.skillTimers[id] - dt);
+        }
+        const wingRank = skillRank(pl, "wingman");
+        if (wingRank && skillActive(pl, "wingman")) {
+          pl.wingmanCd = Math.max(0, pl.wingmanCd - dt);
+          if (pl.wingmanCd <= 0) {
+            const count = wingRank + 1;
+            for (let i = 0; i < count; i += 1) {
+              const wing = wingmanPosition(pl, i, count);
+              const target = nearestEnemy(wing);
+              if (!target) continue;
+              const angle = Math.atan2(target.y - wing.y, target.x - wing.x);
+              fireSkillShot(pl, wing.x, wing.y, angle, wingRank >= 3 ? 2 : 1, 590, 2.6);
+            }
+            pl.wingmanCd = wingRank >= 3 ? 0.48 : wingRank === 2 ? 0.58 : 0.7;
+            playSound("wingman");
+          }
+        }
+        const missileRank = skillRank(pl, "missile");
+        if (missileRank && skillActive(pl, "missile")) {
+          pl.missileCd = Math.max(0, pl.missileCd - dt);
+          if (pl.missileCd <= 0) {
+            const target = nearestEnemy(pl);
+            if (target) {
+              const count = missileRank >= 2 ? 2 : 1;
+              for (let i = 0; i < count; i += 1) {
+                const side = (i - (count - 1) / 2) * 18;
+                missiles.push({
+                  x: pl.x + side,
+                  y: pl.y + 8,
+                  vx: side * 1.6,
+                  vy: -210,
+                  owner: pl.index,
+                  targetId: target.id,
+                  damage: 3 + missileRank * 2,
+                  rank: missileRank,
+                  life: 4.2,
+                  angle: -Math.PI / 2
+                });
+              }
+              if (missiles.length > 30) missiles.splice(0, missiles.length - 30);
+              pl.missileCd = missileRank >= 3 ? 1.35 : missileRank === 2 ? 1.7 : 2.2;
+              playSound("missile");
+            } else {
+              pl.missileCd = 0.2;
+            }
+          }
+        }
+      }
+
+      function updateMissiles(dt) {
+        for (const missile of missiles) {
+          missile.life -= dt;
+          let target = enemies.find((enemy) => enemy.id === missile.targetId && enemyTargetable(enemy));
+          if (!target) target = nearestEnemy(missile);
+          if (target) {
+            missile.targetId = target.id;
+            const desired = Math.atan2(target.y - missile.y, target.x - missile.x);
+            let delta = desired - missile.angle;
+            while (delta > Math.PI) delta -= TAU;
+            while (delta < -Math.PI) delta += TAU;
+            missile.angle += clamp(delta, -6.2 * dt, 6.2 * dt);
+          }
+          const speed = 330 + missile.rank * 36;
+          missile.vx += Math.cos(missile.angle) * speed * dt * 5;
+          missile.vy += Math.sin(missile.angle) * speed * dt * 5;
+          const currentSpeed = Math.max(1, Math.hypot(missile.vx, missile.vy));
+          const limit = speed * 1.25;
+          if (currentSpeed > limit) {
+            missile.vx = (missile.vx / currentSpeed) * limit;
+            missile.vy = (missile.vy / currentSpeed) * limit;
+          }
+          missile.x += missile.vx * dt;
+          missile.y += missile.vy * dt;
+          for (const enemy of enemies) {
+            if (!enemyTargetable(enemy)) continue;
+            const rr = enemy.radius * 0.8 + 8;
+            if (distanceSq(missile, enemy) > rr * rr) continue;
+            const owner = players[missile.owner] || players[0];
+            damageEnemy(enemy, missile.damage, false, owner);
+            triggerChain(enemy, owner, missile.damage);
+            spawnBurst(missile.x, missile.y, "#ffc857", 18, 190);
+            addShockwave(missile.x, missile.y, "#ffc857", 72, 2);
+            missile.life = 0;
+            break;
+          }
+          if (missile.x < -50 || missile.x > state.width + 50 || missile.y < -50 || missile.y > state.height + 50) {
+            missile.life = 0;
+          }
+        }
+        missiles = missiles.filter((missile) => missile.life > 0);
+      }
+
+      function updateGravityWells(dt) {
+        for (const well of gravityWells) {
+          well.life -= dt;
+          well.angle += dt * 2.4;
+          const pullRadius = well.radius * 1.75;
+          for (const shard of shards) {
+            const dx = well.x - shard.x;
+            const dy = well.y - shard.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > pullRadius || dist < 1) continue;
+            const pull = (1 - dist / pullRadius) * 900;
+            shard.vx += (dx / dist) * pull * dt;
+            shard.vy += (dy / dist) * pull * dt;
+          }
+          for (const enemy of enemies) {
+            if (enemy.dead || bossProfile(enemy).boss) continue;
+            const dx = well.x - enemy.x;
+            const dy = well.y - enemy.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > pullRadius || dist < 1) continue;
+            const pull = (1 - dist / pullRadius) * (90 + well.rank * 22);
+            enemy.x += (dx / dist) * pull * dt;
+            enemy.y += (dy / dist) * pull * dt;
+          }
+          if (well.life <= 0) {
+            const owner = players[well.owner] || players[0];
+            for (const enemy of [...enemies]) {
+              if (!enemyTargetable(enemy) || distanceSq(enemy, well) > well.radius * well.radius) continue;
+              const damage = bossProfile(enemy).boss
+                ? Math.min(650, (45 + enemy.maxHp * 0.055) * (0.7 + well.rank * 0.22))
+                : enemy.maxHp + 2;
+              damageEnemy(enemy, Math.round(damage), true, owner);
+            }
+            spawnBurst(well.x, well.y, "#c8b8ff", 48, 280);
+            addShockwave(well.x, well.y, "#c8b8ff", well.radius * 1.8, 4);
+            state.shake = Math.max(state.shake, 10);
+            playSound("gravity");
+          }
+        }
+        gravityWells = gravityWells.filter((well) => well.life > 0);
+      }
+
+      function updateLightningArcs(dt) {
+        for (const arc of lightningArcs) arc.life -= dt;
+        lightningArcs = lightningArcs.filter((arc) => arc.life > 0);
+      }
+
       function dash(pl) {
         if (state.mode !== "playing" || !pl || !pl.alive || pl.dashCharges <= 0 || pl.dashCd > 0) return;
         pl.dashCharges -= 1;
@@ -4689,6 +5513,10 @@
 
       function damageEnemy(enemy, amount, silent = false, owner = null) {
         if (enemy.dead) return;
+        const profile = bossProfile(enemy);
+        const isBoss = !!profile.boss;
+        const dealt = Math.min(Math.max(0, enemy.hp), Math.max(0, Number(amount) || 0));
+        if (isBoss && dealt > 0) state.runStats.bossDamage += dealt;
         if (ARENA.on && ARENA.joined && !ARENA.isHost && enemy.id) {
           ARENA.hits.set(enemy.id, (ARENA.hits.get(enemy.id) || 0) + amount);
         }
@@ -4703,14 +5531,14 @@
         }
 
         enemy.dead = true;
-        const profile = bossProfile(enemy);
-        const isBoss = !!profile.boss;
+        state.runStats.kills += 1;
         const value = isBoss ? Math.round(profile.score * (enemy.rewardScale || 1)) : (enemy.size === "large" ? 260 : enemy.size === "medium" ? 110 : 40) + (enemy.type !== "grunt" ? 30 : 0);
         const credit = owner === null ? null : (owner || players[0]);
         if (credit) {
-          credit.score += value;
+          addRunScore(credit, value, "kills");
           credit.combo = Math.min(9, credit.combo + 1);
           credit.comboTimer = 2.8;
+          trackRunCombo(credit);
         }
         const shardCount = isBoss ? profile.shards : enemy.size === "large" ? 5 : enemy.size === "medium" ? 3 : Math.random() > 0.35 ? 1 : 0;
         for (let i = 0; i < shardCount; i += 1) {
@@ -4732,17 +5560,18 @@
             if (otherProfile.boss) continue;
             damageEnemy(other, other.maxHp + 2, true, killer);
           }
-          for (let i = 0; i < 4; i += 1) maybeDropPowerup(enemy);
+          spawnBossSupplies(enemy, 3);
           const bonus = 2500 * state.wave;
           let credited = false;
           for (const pl of players) {
             if (!pl.alive) continue;
-            pl.score += bonus;
+            addRunScore(pl, bonus, "bonus");
             pl.shields = Math.min(pl.maxShields, pl.shields + 1);
             credited = true;
           }
           if (credited) showToast(`Boss 已击溃！全员 +${bonus} 分 +1 护盾`);
           else showToast("Boss 已击溃");
+          if (!ARENA.on || !ARENA.joined || ARENA.isHost) grantBossSkillReward(enemy);
         }
         playSound("break");
         updateHud();
@@ -4836,6 +5665,7 @@
           pl.thrust += (Math.min(1, speed / 460) - pl.thrust) * Math.min(1, dt * 8);
           if (pl.invulnerable > 0) pl.invulnerable -= dt;
           pl.blink += dt * 15;
+          updateSkillEffects(pl, dt);
           if (pl.rapidTimer > 0) pl.rapidTimer = Math.max(0, pl.rapidTimer - dt);
           if (pl.vacuumTimer > 0) pl.vacuumTimer = Math.max(0, pl.vacuumTimer - dt);
           if (pl.overloadTimer > 0) pl.overloadTimer = Math.max(0, pl.overloadTimer - dt);
@@ -4886,7 +5716,7 @@
       function grazeEnemy(enemy, pl) {
         enemy.grazed = true;
         const bonus = 25 + pl.combo * 5;
-        pl.score += bonus;
+        addRunScore(pl, bonus, "graze");
         addFloater(pl.x + rand(-14, 14), pl.y - 42, `险过 +${bonus}`, "#ff9f94");
         spawnBurst(enemy.x, enemy.y, "#ff6f61", 3, 60);
         playSound("graze");
@@ -4894,7 +5724,7 @@
       }
 
       function updateEnemies(dt) {
-        const slowFactor = state.slowTimer > 0 ? 0.45 : 1;
+        const slowFactor = (state.slowTimer > 0 ? 0.45 : 1) * (state.frostTimer > 0 ? 0.62 : 1);
         for (const enemy of enemies) {
           const eProfile = bossProfile(enemy);
           if (eProfile.boss) {
@@ -4941,6 +5771,7 @@
               for (const spread of firedAngles) {
                 const shotAngle = aim + spread;
                 foeBullets.push({
+                  bid: (foeBulletSeq += 1),
                   x: enemy.x + Math.cos(shotAngle) * (enemy.radius + 6),
                   y: enemy.y + Math.sin(shotAngle) * (enemy.radius + 6),
                   vx: Math.cos(shotAngle) * bulletSpeed,
@@ -5001,10 +5832,11 @@
       }
 
       function updateFoeBullets(dt) {
-        const slowFactor = state.slowTimer > 0 ? 0.45 : 1;
+        const slowFactor = (state.slowTimer > 0 ? 0.45 : 1) * (state.frostTimer > 0 ? 0.65 : 1);
         for (const shot of foeBullets) {
           shot.trail.unshift({ x: shot.x, y: shot.y });
-          if (shot.trail.length > 5) shot.trail.pop();
+          const trailLimit = state.lowFx ? 2 : 5;
+          while (shot.trail.length > trailLimit) shot.trail.pop();
           if (shot.spin) {
             const c = Math.cos(shot.spin * dt);
             const s = Math.sin(shot.spin * dt);
@@ -5016,6 +5848,33 @@
           shot.x += shot.vx * dt * slowFactor;
           shot.y += shot.vy * dt * slowFactor;
           shot.life -= dt;
+          const reflector = activeReflector(shot);
+          if (reflector) {
+            shot.life = 0;
+            spawnBurst(shot.x, shot.y, "#9ff5ff", 5, 115);
+            addShockwave(shot.x, shot.y, "#9ff5ff", 34 + reflector.rank * 8, 1.5);
+            if (Math.random() < 0.2) playSound("reflect");
+            if (Math.random() < 0.28 + reflector.rank * 0.14) {
+              const target = nearestEnemy(shot);
+              const angle = target
+                ? Math.atan2(target.y - shot.y, target.x - shot.x)
+                : Math.atan2(-shot.vy, -shot.vx);
+              fireSkillShot(
+                reflector.pl,
+                shot.x,
+                shot.y,
+                angle,
+                1 + reflector.rank,
+                640,
+                3.2 + reflector.rank * 0.35,
+                "reflect"
+              );
+            }
+            if (ARENA.on && ARENA.joined && !ARENA.isHost && shot.bid) {
+              arenaEmit("reflect", { ids: [shot.bid] });
+            }
+            continue;
+          }
           if (shot.x < -30 || shot.x > state.width + 30 || shot.y < -30 || shot.y > state.height + 30) {
             shot.life = 0;
             continue;
@@ -5036,7 +5895,8 @@
       function updateBullets(dt) {
         for (const bullet of bullets) {
           bullet.trail.unshift({ x: bullet.x, y: bullet.y });
-          if (bullet.trail.length > 5) bullet.trail.pop();
+          const trailLimit = state.lowFx ? 2 : 5;
+          while (bullet.trail.length > trailLimit) bullet.trail.pop();
           bullet.x += bullet.vx * dt;
           bullet.y += bullet.vy * dt;
           bullet.life -= dt;
@@ -5054,7 +5914,9 @@
                 const coreDist = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
                 if (coreDist < enemy.radius * 0.5) dmg *= 2;
               }
-              damageEnemy(enemy, dmg, false, players[bullet.owner] || players[0]);
+              const bulletOwner = players[bullet.owner] || players[0];
+              damageEnemy(enemy, dmg, false, bulletOwner);
+              triggerChain(enemy, bulletOwner, dmg);
               if (!bullet.pierce) { bullet.life = 0; break; }
             }
           }
@@ -5089,9 +5951,10 @@
           if (dist < owner.radius + shard.radius + 5) {
             shard.life = 0;
             const bonus = 20 + owner.combo * 4;
-            owner.score += bonus;
+            addRunScore(owner, bonus, "shards");
             owner.combo = Math.min(9, owner.combo + 1);
             owner.comboTimer = 2.8;
+            trackRunCombo(owner);
             addFloater(owner.x, owner.y - 30, `+${bonus}`, owner.color);
             spawnBurst(shard.x, shard.y, "#58e6d9", 8, 100);
             playSound("shard");
@@ -5109,13 +5972,18 @@
         state.shake = Math.max(state.shake, 3);
         const who = state.playerCount === 1 ? "" : `${pl.index + 1}P `;
         const fx = (text) => addFloater(pl.x, pl.y - 34, text, def.color);
-        if (p.kind === "shield") {
+        if (POWERUPS[p.kind] && POWERUPS[p.kind].skill) {
+          grantSkill(pl, p.kind);
+          if (p.kind === "frost" && ARENA.on && ARENA.joined && !ARENA.isHost) {
+            arenaEmit("frost", { d: skillDuration("frost", skillRank(pl, "frost")) });
+          }
+        } else if (p.kind === "shield") {
           if (pl.shields < pl.maxShields) {
             pl.shields += 1;
             fx("护盾 +1");
             showToast(`${who}护盾核心 +1`);
           } else {
-            pl.score += 150;
+            addRunScore(pl, 150, "bonus");
             fx("+150");
             showToast(`${who}满盾转化 +150`);
           }
@@ -5153,7 +6021,7 @@
             fx("护盾修复 +1");
             showToast(`${who}护盾修复 +1`);
           } else {
-            pl.score += 200;
+            addRunScore(pl, 200, "bonus");
             fx("+200");
           }
         }
@@ -5217,7 +6085,7 @@
       function applyWaveProgress(wave) {
         for (const pl of players) {
           if (!pl.alive) continue;
-          pl.score += 150 * wave;
+          addRunScore(pl, 150 * wave, "wave");
           if (wave % 3 === 0) pl.shields = Math.min(pl.maxShields, pl.shields + 1);
           pl.pulseCooldown = Math.max(0, pl.pulseCooldown - 1.5);
         }
@@ -5226,6 +6094,7 @@
       function updateSpawner(dt) {
         state.spawnTimer -= dt;
         state.waveTimer += dt;
+        state.dropDryTimer += dt;
         if (state.slowTimer > 0) state.slowTimer = Math.max(0, state.slowTimer - dt);
 
         if (state.spawnTimer <= 0) {
@@ -5291,8 +6160,12 @@
 
       function update(dt) {
         state.time += dt;
+        if (state.frostTimer > 0) state.frostTimer = Math.max(0, state.frostTimer - dt);
         updateStars(dt);
         updatePlayers(dt);
+        updateMissiles(dt);
+        updateGravityWells(dt);
+        updateLightningArcs(dt);
         if (ARENA.on && ARENA.joined && !ARENA.isHost && state.mode === "playing") arenaWorldSync(dt);
         updateEnemies(dt);
         updateBullets(dt);
@@ -5843,7 +6716,7 @@
         drawEngineFlame(skin, pl.thrust);
 
         ctx.shadowColor = hexToRgba(skin.accent, 0.8);
-        ctx.shadowBlur = skin.id === "corona" ? 23 : 18;
+        ctx.shadowBlur = glowBlur(skin.id === "corona" ? 23 : 18);
         traceShipPath(1, skin);
         ctx.fillStyle = skin.hull;
         ctx.fill();
@@ -5893,7 +6766,7 @@
           ctx.textAlign = "center";
           ctx.fillStyle = pl.color;
           ctx.shadowColor = pl.color;
-          ctx.shadowBlur = 8;
+          ctx.shadowBlur = glowBlur(8);
           ctx.fillText(`${pl.index + 1}P`, pl.x, pl.y - 30);
           ctx.shadowBlur = 0;
           for (let i = 0; i < pl.maxShields; i += 1) {
@@ -5928,7 +6801,7 @@
         ctx.translate(enemy.x, enemy.y);
         ctx.rotate(enemy.angle);
         ctx.shadowColor = color;
-        ctx.shadowBlur = enemy.flash > 0 ? 26 : isBoss ? 24 : 13;
+        ctx.shadowBlur = glowBlur(enemy.flash > 0 ? 26 : isBoss ? 24 : 13);
 
         if (isBoss) {
           ctx.beginPath();
@@ -6187,7 +7060,7 @@
         ctx.translate(bullet.x, bullet.y);
         ctx.globalCompositeOperation = "lighter";
         ctx.shadowColor = skin.bullet;
-        ctx.shadowBlur = crowded ? 0 : (bullet.boosted ? 20 : 14);
+        ctx.shadowBlur = crowded ? 0 : glowBlur(bullet.boosted ? 20 : 14);
         if (skin.id === "quantum") {
           ctx.rotate(state.time * 4.4);
           ctx.beginPath();
@@ -6468,7 +7341,7 @@
         ctx.save();
         ctx.translate(shot.x, shot.y);
         ctx.shadowColor = color;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = glowBlur(14);
         const r = shot.radius;
         const style = shot.style || "";
         if (style === "ring8" || style === "ring12") {
@@ -6551,7 +7424,7 @@
         const pulse = 1 + Math.sin(shard.pulse) * 0.12;
         ctx.scale(pulse, pulse);
         ctx.shadowColor = "#58e6d9";
-        ctx.shadowBlur = 16;
+        ctx.shadowBlur = glowBlur(16);
         ctx.beginPath();
         ctx.moveTo(0, -7);
         ctx.lineTo(6, 0);
@@ -6582,7 +7455,7 @@
         ctx.rotate(p.angle);
         ctx.scale(pulse, pulse);
         ctx.shadowColor = def.color;
-        ctx.shadowBlur = 15;
+        ctx.shadowBlur = glowBlur(15);
         ctx.strokeStyle = def.color;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
@@ -6664,7 +7537,7 @@
           ctx.textAlign = "center";
           ctx.fillStyle = floater.color;
           ctx.shadowColor = floater.color;
-          ctx.shadowBlur = 9;
+          ctx.shadowBlur = glowBlur(9);
           ctx.fillText(floater.text, floater.x, floater.y);
           ctx.restore();
         }
@@ -6678,9 +7551,162 @@
         ctx.font = "800 13px Segoe UI, sans-serif";
         ctx.fillStyle = "rgba(255, 200, 87, 0.92)";
         ctx.shadowColor = "#ffc857";
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = glowBlur(14);
         ctx.fillText(`CHAIN × ${pl.combo}`, state.width * 0.5, state.height - 38);
         ctx.restore();
+      }
+
+      function drawGravityWells() {
+        for (const well of gravityWells) {
+          const lifeRatio = clamp(well.life / Math.max(0.1, well.maxLife), 0, 1);
+          const pulse = 0.82 + Math.sin(state.time * 7 + well.angle) * 0.12;
+          ctx.save();
+          ctx.translate(well.x, well.y);
+          ctx.rotate(well.angle);
+          const gradient = ctx.createRadialGradient(0, 0, 4, 0, 0, well.radius * pulse);
+          gradient.addColorStop(0, "rgba(7, 4, 18, 0.94)");
+          gradient.addColorStop(0.42, "rgba(82, 54, 160, 0.36)");
+          gradient.addColorStop(0.72, "rgba(184, 168, 255, 0.2)");
+          gradient.addColorStop(1, "rgba(200, 184, 255, 0)");
+          ctx.fillStyle = gradient;
+          ctx.beginPath();
+          ctx.arc(0, 0, well.radius * pulse, 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = `rgba(205, 190, 255, ${0.34 + lifeRatio * 0.42})`;
+          ctx.lineWidth = 1.4;
+          ctx.shadowColor = "#c8b8ff";
+          ctx.shadowBlur = glowBlur(18);
+          for (let ring = 0; ring < 3; ring += 1) {
+            const radius = well.radius * (0.38 + ring * 0.22) * pulse;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, radius, radius * (0.54 + ring * 0.08), ring * 0.9, 0, TAU);
+            ctx.stroke();
+          }
+          for (let i = 0; i < 7; i += 1) {
+            const angle = well.angle * (1.4 + i * 0.05) + (i / 7) * TAU;
+            const radius = well.radius * (0.24 + (i % 3) * 0.12);
+            ctx.fillStyle = i % 2 ? "#b8a8ff" : "#8affc1";
+            ctx.beginPath();
+            ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.7, 1.4 + (i % 3), 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawMissiles() {
+        for (const missile of missiles) {
+          ctx.save();
+          ctx.translate(missile.x, missile.y);
+          ctx.rotate(missile.angle + Math.PI / 2);
+          ctx.strokeStyle = "rgba(255, 220, 128, 0.72)";
+          ctx.lineWidth = 2;
+          ctx.shadowColor = "#ffc857";
+          ctx.shadowBlur = glowBlur(12);
+          ctx.beginPath();
+          ctx.moveTo(0, 7);
+          ctx.lineTo(rand(-2, 2), 14 + rand(0, 5));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, -8);
+          ctx.lineTo(4, 4);
+          ctx.lineTo(0, 2);
+          ctx.lineTo(-4, 4);
+          ctx.closePath();
+          ctx.fillStyle = "#ffc857";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, -1, 2.2, 0, TAU);
+          ctx.fillStyle = "#fff8dc";
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawLightningArcs() {
+        for (const arc of lightningArcs) {
+          const alpha = clamp(arc.life / Math.max(0.01, arc.maxLife), 0, 1);
+          const dx = arc.x2 - arc.x1;
+          const dy = arc.y2 - arc.y1;
+          const length = Math.max(1, Math.hypot(dx, dy));
+          const px = -dy / length;
+          const py = dx / length;
+          ctx.save();
+          ctx.strokeStyle = `rgba(168, 240, 255, ${0.35 + alpha * 0.62})`;
+          ctx.lineWidth = 1.4 + alpha * 1.7;
+          ctx.shadowColor = "#a8f0ff";
+          ctx.shadowBlur = glowBlur(16);
+          ctx.beginPath();
+          ctx.moveTo(arc.x1, arc.y1);
+          for (let i = 1; i < 6; i += 1) {
+            const t = i / 6;
+            const jitter = Math.sin(arc.seed + i * 5.7 + state.time * 38) * length * 0.045 * (1 - Math.abs(t - 0.5));
+            ctx.lineTo(arc.x1 + dx * t + px * jitter, arc.y1 + dy * t + py * jitter);
+          }
+          ctx.lineTo(arc.x2, arc.y2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawPlayerSkillEffects(pl) {
+        if (!pl || !pl.alive) return;
+        const wingRank = skillRank(pl, "wingman");
+        if (wingRank && skillActive(pl, "wingman")) {
+          const count = wingRank + 1;
+          const skin = skinById(pl.skin);
+          for (let i = 0; i < count; i += 1) {
+            const wing = wingmanPosition(pl, i, count);
+            ctx.save();
+            ctx.strokeStyle = hexToRgba(skin.accent, 0.22);
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(pl.x, pl.y);
+            ctx.lineTo(wing.x, wing.y);
+            ctx.stroke();
+            ctx.translate(wing.x, wing.y);
+            ctx.rotate(wing.angle + Math.PI / 2);
+            ctx.shadowColor = skin.accent;
+            ctx.shadowBlur = glowBlur(10);
+            ctx.beginPath();
+            ctx.moveTo(0, -7);
+            ctx.lineTo(4.5, 4);
+            ctx.lineTo(0, 2);
+            ctx.lineTo(-4.5, 4);
+            ctx.closePath();
+            ctx.fillStyle = skin.accent;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        const reflectRank = skillRank(pl, "reflect");
+        if (reflectRank && skillActive(pl, "reflect")) {
+          const radius = 70 + reflectRank * 12;
+          const pulse = 0.82 + Math.sin(state.time * 6.5 + pl.index) * 0.12;
+          ctx.save();
+          ctx.translate(pl.x, pl.y);
+          ctx.rotate(state.time * 0.55 + pl.index);
+          ctx.strokeStyle = `rgba(159, 245, 255, ${0.3 + reflectRank * 0.1})`;
+          ctx.lineWidth = 1.5;
+          ctx.shadowColor = "#9ff5ff";
+          ctx.shadowBlur = glowBlur(16);
+          ctx.beginPath();
+          ctx.arc(0, 0, radius * pulse, 0, TAU);
+          ctx.stroke();
+          ctx.setLineDash([10, 8]);
+          ctx.beginPath();
+          ctx.arc(0, 0, radius * 0.83, 0, TAU);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          for (let i = 0; i < 6; i += 1) {
+            const angle = (i / 6) * TAU;
+            ctx.beginPath();
+            ctx.arc(Math.cos(angle) * radius * pulse, Math.sin(angle) * radius * pulse, 2, 0, TAU);
+            ctx.fillStyle = "#d9ffff";
+            ctx.fill();
+          }
+          ctx.restore();
+        }
       }
 
       function hexToRgba(hex, alpha) {
@@ -6724,7 +7750,7 @@
         traceShipPath(0.7, skin);
         ctx.fillStyle = skin.hull;
         ctx.shadowColor = skin.accent;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = glowBlur(14);
         ctx.fill();
         ctx.shadowBlur = 0;
         ctx.beginPath();
@@ -6788,9 +7814,11 @@
         const arenaNow = Date.now();
         arenaSmoothPeers(arenaNow);
 
+        drawGravityWells();
         for (const shard of shards) drawShard(shard);
         for (const p of powerups) drawPowerup(p);
         for (const bullet of bullets) drawBullet(bullet);
+        drawMissiles();
         if (ARENA.on && ARENA.joined) {
           for (const [key, bullet] of ARENA.remoteBullets) {
             if ((arenaNow - bullet.at) / 1000 > bullet.life + 0.2) {
@@ -6802,12 +7830,14 @@
         }
         for (const shot of foeBullets) drawFoeBullet(shot);
         for (const enemy of enemies) drawEnemy(enemy);
+        drawLightningArcs();
         for (const pl of players) drawShip(pl);
         if (ARENA.on && ARENA.joined) {
           for (const r of ARENA.peers.values()) {
             if (r.al) drawRemoteShip(r);
           }
         }
+        for (const pl of players) drawPlayerSkillEffects(pl);
         drawParticles();
         drawCombo();
         if (state.slowTimer > 0) {
@@ -6839,10 +7869,36 @@
         ctx.restore();
       }
 
+      function trackVisualQuality(rawDt) {
+        if (rawDt <= 0 || rawDt > 0.25) return;
+        if (rawDt > 0.045) {
+          state.slowFrames += 1;
+          state.smoothFrames = Math.max(0, state.smoothFrames - 2);
+        } else if (rawDt < 0.027) {
+          state.smoothFrames += 1;
+          state.slowFrames = Math.max(0, state.slowFrames - 1);
+        } else {
+          state.slowFrames = Math.max(0, state.slowFrames - 1);
+          state.smoothFrames = Math.max(0, state.smoothFrames - 1);
+        }
+        if (!state.lowFx && state.slowFrames >= 45) {
+          state.lowFx = true;
+          state.smoothFrames = 0;
+        } else if (state.lowFx && state.smoothFrames >= 240) {
+          state.lowFx = false;
+          state.slowFrames = 0;
+        }
+      }
+
+      function glowBlur(value) {
+        return state.lowFx ? 0 : value;
+      }
+
       function loop(now) {
         const rawDt = (now - state.last) / 1000;
         state.last = now;
         if (state.mode === "playing") {
+          trackVisualQuality(rawDt);
           let dt = Math.min(0.033, rawDt || 0.016);
           if (state.hitSlow > 0) {
             state.hitSlow = Math.max(0, state.hitSlow - dt);
@@ -7025,6 +8081,7 @@
       document.getElementById("lb-open-start").addEventListener("click", openBoard);
       document.getElementById("lb-open-end").addEventListener("click", openBoard);
       document.getElementById("lb-close").addEventListener("click", closeBoard);
+      lbMoreBtn.addEventListener("click", loadMoreBoard);
       document.getElementById("skin-open-start").addEventListener("click", openSkins);
       document.getElementById("skin-open-pause").addEventListener("click", openSkins);
       document.getElementById("skin-close").addEventListener("click", closeSkins);
@@ -7119,8 +8176,7 @@
       lbTabsEl.addEventListener("click", (event) => {
         const btn = event.target.closest(".lb-tab");
         if (!btn) return;
-        lbMode = Number(btn.dataset.mode);
-        renderBoard();
+        switchBoardMode(Number(btn.dataset.mode));
       });
       document.getElementById("mode-btn").addEventListener("click", returnHome);
       leaderboardScreen.addEventListener("click", (event) => {
