@@ -2067,7 +2067,7 @@
       let cloudBoardCache = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v28";
+      const ARENA_BUILD = "v29";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -3597,6 +3597,7 @@
         if (text.includes("Email address") && text.includes("invalid")) return "邮箱格式无效，换一个真实邮箱试试";
         if (text.includes("Password should be")) return "密码太短：至少 6 位";
         if (text.includes("Signup requires a valid password")) return "密码太短：至少 6 位";
+        if (text.includes("over_email_send_rate_limit")) return "注册邮件发送太频繁（免费版限制），等几分钟再试，或先切「登录」";
         if (text.includes("rate limit") || text.includes("Too many")) return "请求太频繁，稍等一下再试";
         return text === fallback ? fallback : `${fallback}：${text}`;
       }
@@ -6248,7 +6249,15 @@
           accountStatus.textContent = "已登录：" + nick;
           accountScreen.classList.add("hidden");
         } catch (e) {
-          accountStatus.textContent = e.message || "操作失败";
+          let msg = e.message || "操作失败";
+          if (accountMode === "register") {
+            if (msg.includes("账号或密码错误")) {
+              msg = "注册已提交，但自动登录失败：账号可能已存在，或邮箱还需确认。请先切到「登录」试一次；不行的话去邮箱点确认邮件里的链接，再回来登录。";
+            } else if (msg.includes("邮箱未确认")) {
+              msg = "注册成功，但邮箱还没确认。请去邮箱点确认邮件里的链接，再回来登录。";
+            }
+          }
+          accountStatus.textContent = msg;
         }
       });
       document.getElementById("arena-gen").addEventListener("click", () => {
