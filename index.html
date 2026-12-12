@@ -1605,10 +1605,21 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v9";
-      const ARENA_STATE_MS = 60;
-      const ARENA_WORLD_MS = 75;
+      const ARENA_BUILD = "v10";
+      const ARENA_STATE_MS = 50;
+      const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
+      const ARENA_RTC_RETRY_MS = 12000;
+      const ARENA_RTC_CONFIG = {
+        iceServers: [{
+          urls: [
+            "stun:stun.cloudflare.com:3478",
+            "stun:stun.l.google.com:19302",
+            "stun:stun1.l.google.com:19302"
+          ]
+        }],
+        iceCandidatePoolSize: 2
+      };
 
       const ARENA = {
         on: false,
@@ -1617,6 +1628,11 @@
         peers: new Map(),
         remote: new Map(),
         remoteBullets: new Map(),
+        seen: new Map(),
+        msgSeq: 0,
+        directCount: 0,
+        transportDirty: true,
+        rtcSupported: typeof RTCPeerConnection === "function",
         sock: null,
         joined: false,
         joinRef: "1",
@@ -1765,12 +1781,300 @@
         }
       }
 
-      function arenaEmit(event, payload) {
+      function arenaNextPacket(event, payload) {
+        ARENA.msgSeq += 1;
+        return {
+          event,
+          payload,
+          mid: ARENA.myId + ":" + ARENA.msgSeq,
+          s: ARENA.msgSeq,
+          from: ARENA.myId
+        };
+      }
+
+      function arenaSupabaseEmit(event, payload, mid = "", seq = 0) {
         return arenaSendRaw({
           topic: arenaTopic(),
           event: "broadcast",
-          payload: { type: "broadcast", event, payload }
+          payload: {
+            type: "broadcast",
+            event,
+            payload,
+            mid,
+            s: seq,
+            from: ARENA.myId
+          }
         });
+      }
+
+      function arenaPeerDirect(rec) {
+        return Boolean(
+          rec &&
+          rec.controlChannel &&
+          rec.controlChannel.readyState === "open" &&
+          rec.stateChannel &&
+          rec.stateChannel.readyState === "open"
+        );
+      }
+
+      function arenaHasDirect() {
+        for (const rec of ARENA.peers.values()) {
+          if (arenaPeerDirect(rec)) return true;
+        }
+        return false;
+      }
+
+      function arenaDirectChannel(rec, event) {
+        if (!rec) return null;
+        if (event === "start" || event === "hit" || event === "pick") return rec.controlChannel;
+        return rec.stateChannel;
+      }
+
+      function arenaUpdateTransportLabel() {
+        if (!arenaBuildEl) return;
+        const total = ARENA.peers.size;
+        let direct = 0;
+        for (const rec of ARENA.peers.values()) {
+          if (arenaPeerDirect(rec)) direct += 1;
+        }
+        ARENA.directCount = direct;
+        const mode =
+          total === 0 ? "等待对手" :
+          direct === total ? "P2P 直连" :
+          direct > 0 ? `P2P ${direct}/${total}` : "中转连接";
+        arenaBuildEl.textContent = `服务器 ${ARENA_BUILD} · ${mode}`;
+        ARENA.transportDirty = false;
+      }
+
+      function arenaEmit(event, payload) {
+        const packet = arenaNextPacket(event, payload);
+        const relayOnly =
+          event === "hello" ||
+          event === "here" ||
+          event === "bye" ||
+          event === "rtc-offer" ||
+          event === "rtc-answer" ||
+          event === "rtc-ice";
+        if (relayOnly) {
+          return arenaSupabaseEmit(event, payload, packet.mid, packet.s);
+        }
+
+        let sentDirect = false;
+        let needsRelay = ARENA.peers.size === 0;
+        for (const rec of ARENA.peers.values()) {
+          const channel = arenaDirectChannel(rec, event);
+          if (!channel || channel.readyState !== "open") {
+            needsRelay = true;
+            continue;
+          }
+          try {
+            channel.send(JSON.stringify(packet));
+            sentDirect = true;
+          } catch {
+            needsRelay = true;
+          }
+        }
+        const sentRelay = needsRelay
+          ? arenaSupabaseEmit(event, payload, packet.mid, packet.s)
+          : false;
+        return sentDirect || sentRelay;
+      }
+
+      function arenaClosePeerConnection(rec) {
+        if (!rec) return;
+        for (const key of ["controlChannel", "stateChannel"]) {
+          const channel = rec[key];
+          rec[key] = null;
+          if (!channel) continue;
+          channel.onopen = null;
+          channel.onclose = null;
+          channel.onerror = null;
+          channel.onmessage = null;
+          try { channel.close(); } catch {
+            // ignore
+          }
+        }
+        if (rec.pc) {
+          const pc = rec.pc;
+          rec.pc = null;
+          pc.onicecandidate = null;
+          pc.onconnectionstatechange = null;
+          pc.ondatachannel = null;
+          try { pc.close(); } catch {
+            // ignore
+          }
+        }
+        rec.pendingIce = [];
+        rec.offerPending = false;
+        rec.rtcState = "relay";
+        rec.transportDirty = true;
+        ARENA.transportDirty = true;
+      }
+
+      function arenaRefreshPeerTransport(id) {
+        const rec = ARENA.peers.get(id);
+        if (!rec) return;
+        rec.direct = arenaPeerDirect(rec);
+        if (rec.direct) {
+          rec.rtcState = "direct";
+          rec.retryAt = 0;
+        } else if (rec.pc) {
+          rec.rtcState = "connecting";
+        } else {
+          rec.rtcState = "relay";
+        }
+        ARENA.transportDirty = true;
+        arenaUpdateTransportLabel();
+      }
+
+      function arenaSetupDataChannel(id, channel) {
+        const rec = ARENA.peers.get(id);
+        if (!rec || !channel) {
+          try { channel.close(); } catch {
+            // ignore
+          }
+          return;
+        }
+        const isControl = channel.label === "sf-control";
+        rec[isControl ? "controlChannel" : "stateChannel"] = channel;
+        channel.onopen = () => arenaRefreshPeerTransport(id);
+        channel.onclose = () => {
+          if (rec.controlChannel === channel) rec.controlChannel = null;
+          if (rec.stateChannel === channel) rec.stateChannel = null;
+          rec.retryAt = Date.now() + ARENA_RTC_RETRY_MS;
+          arenaRefreshPeerTransport(id);
+        };
+        channel.onerror = () => {
+          rec.retryAt = Date.now() + ARENA_RTC_RETRY_MS;
+          arenaRefreshPeerTransport(id);
+        };
+        channel.onmessage = (event) => {
+          let packet;
+          try { packet = JSON.parse(event.data); } catch { return; }
+          if (!packet || !packet.event) return;
+          arenaOnEvent(packet.event, packet.payload, {
+            mid: packet.mid,
+            s: packet.s,
+            source: id,
+            transport: "p2p"
+          });
+        };
+        arenaRefreshPeerTransport(id);
+      }
+
+      async function arenaCreateOffer(id) {
+        const rec = ARENA.peers.get(id);
+        const pc = rec && rec.pc;
+        if (!pc || rec.offerPending || pc.signalingState !== "stable") return;
+        rec.offerPending = true;
+        try {
+          const offer = await pc.createOffer();
+          if (!rec.pc || pc.signalingState !== "stable") return;
+          await pc.setLocalDescription(offer);
+          arenaEmit("rtc-offer", {
+            from: ARENA.myId,
+            to: id,
+            sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
+          });
+        } catch {
+          rec.retryAt = Date.now() + ARENA_RTC_RETRY_MS;
+          arenaClosePeerConnection(rec);
+        } finally {
+          rec.offerPending = false;
+        }
+      }
+
+      function arenaEnsurePeer(id) {
+        const rec = ARENA.peers.get(id);
+        if (!rec || !ARENA.rtcSupported) return rec || null;
+        if (rec.pc) {
+          if (rec.pc.connectionState === "failed" || rec.pc.connectionState === "closed") {
+            arenaClosePeerConnection(rec);
+          } else {
+            return rec;
+          }
+        }
+        try {
+          const pc = new RTCPeerConnection(ARENA_RTC_CONFIG);
+          rec.pc = pc;
+          rec.pcAt = Date.now();
+          rec.pendingIce = [];
+          rec.rtcState = "connecting";
+          rec.retryAt = 0;
+          pc.onicecandidate = (event) => {
+            if (!event.candidate) return;
+            const candidate = event.candidate.toJSON ? event.candidate.toJSON() : event.candidate;
+            arenaEmit("rtc-ice", { from: ARENA.myId, to: id, candidate });
+          };
+          pc.onconnectionstatechange = () => {
+            if (!rec.pc) return;
+            if (pc.connectionState === "connected") {
+              arenaRefreshPeerTransport(id);
+            } else if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+              rec.retryAt = Date.now() + ARENA_RTC_RETRY_MS;
+              arenaClosePeerConnection(rec);
+              arenaRefreshPeerTransport(id);
+            } else if (pc.connectionState === "disconnected") {
+              ARENA.transportDirty = true;
+            }
+          };
+          pc.ondatachannel = (event) => arenaSetupDataChannel(id, event.channel);
+          if (ARENA.myId < id) {
+            arenaSetupDataChannel(id, pc.createDataChannel("sf-control", { ordered: true }));
+            arenaSetupDataChannel(id, pc.createDataChannel("sf-state", { ordered: false, maxRetransmits: 0 }));
+            arenaCreateOffer(id);
+          }
+        } catch {
+          ARENA.rtcSupported = false;
+          rec.rtcState = "relay";
+          rec.retryAt = 0;
+        }
+        return rec;
+      }
+
+      async function arenaHandleRtcSignal(event, data) {
+        if (!data || data.to !== ARENA.myId || data.from === ARENA.myId) return;
+        const id = data.from;
+        if (!ARENA.peers.has(id)) arenaTouch(id, "", {}, false);
+        const existing = ARENA.peers.get(id);
+        if (event === "rtc-offer" && existing && existing.pc && existing.pc.signalingState !== "stable") {
+          arenaClosePeerConnection(existing);
+          existing.retryAt = 0;
+        }
+        const rec = arenaEnsurePeer(id);
+        if (!rec || !rec.pc) return;
+        const pc = rec.pc;
+        try {
+          if (event === "rtc-offer") {
+            await pc.setRemoteDescription(data.sdp);
+            for (const candidate of rec.pendingIce || []) {
+              await pc.addIceCandidate(candidate).catch(() => {});
+            }
+            rec.pendingIce = [];
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            arenaEmit("rtc-answer", {
+              from: ARENA.myId,
+              to: id,
+              sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
+            });
+          } else if (event === "rtc-answer") {
+            await pc.setRemoteDescription(data.sdp);
+            for (const candidate of rec.pendingIce || []) {
+              await pc.addIceCandidate(candidate).catch(() => {});
+            }
+            rec.pendingIce = [];
+          } else if (event === "rtc-ice" && data.candidate) {
+            if (!pc.remoteDescription || !pc.remoteDescription.type) {
+              rec.pendingIce.push(data.candidate);
+            } else {
+              await pc.addIceCandidate(data.candidate).catch(() => {});
+            }
+          }
+        } catch {
+          rec.retryAt = Date.now() + ARENA_RTC_RETRY_MS;
+          arenaClosePeerConnection(rec);
+        }
       }
 
       function arenaSend(obj, urgent) {
@@ -1787,7 +2091,7 @@
       }
 
       function arenaStateSend() {
-        if (!ARENA.on || !ARENA.joined) return;
+        if (!ARENA.on || (!ARENA.joined && !arenaHasDirect())) return;
         const me = arenaMe();
         arenaEmit("st", me);
         if (ARENA.hits.size) {
@@ -1894,15 +2198,21 @@
       }
 
       function arenaDropPeer(id) {
+        arenaClosePeerConnection(ARENA.peers.get(id));
         ARENA.peers.delete(id);
         ARENA.remote.delete(id);
         const prefix = id + ":";
         for (const key of ARENA.remoteBullets.keys()) {
           if (key.startsWith(prefix)) ARENA.remoteBullets.delete(key);
         }
+        ARENA.transportDirty = true;
       }
 
-      function arenaTouch(id, nm, data) {
+      function arenaCloseAllPeers() {
+        for (const rec of ARENA.peers.values()) arenaClosePeerConnection(rec);
+      }
+
+      function arenaTouch(id, nm, data, connectRtc = true) {
         if (!id || id === ARENA.myId) return;
         let rec = ARENA.peers.get(id);
         const isNew = !rec;
@@ -1925,10 +2235,20 @@
             posAt: 0,
             smoothAt: 0,
             seen: 0,
-            color: arenaColor(id)
+            color: arenaColor(id),
+            pc: null,
+            controlChannel: null,
+            stateChannel: null,
+            pendingIce: [],
+            offerPending: false,
+            lastStateSeq: 0,
+            lastWorldSeq: 0,
+            retryAt: 0,
+            direct: false
           };
           ARENA.peers.set(id, rec);
           ARENA.dirtyList = true;
+          ARENA.transportDirty = true;
         }
         const now = Date.now();
         const priorSeen = rec.seen;
@@ -1990,7 +2310,9 @@
         rec.seen = now;
         ARENA.remote.set(id, rec);
         if (isNew) arenaEmit("here", { id: ARENA.myId, nm: arenaName() });
+        if (connectRtc) arenaEnsurePeer(id);
         ARENA.dirtyList = true;
+        return rec;
       }
 
       function arenaRefreshHost() {
@@ -2003,8 +2325,45 @@
         ARENA.isHost = best === ARENA.myId;
       }
 
-      function arenaOnEvent(event, data) {
+      function arenaMessageSeen(mid) {
+        if (!mid) return false;
+        if (ARENA.seen.has(mid)) return true;
+        const now = Date.now();
+        ARENA.seen.set(mid, now);
+        if (ARENA.seen.size > 900) {
+          for (const [key, at] of ARENA.seen) {
+            if (now - at > 15000) ARENA.seen.delete(key);
+          }
+          while (ARENA.seen.size > 900) {
+            ARENA.seen.delete(ARENA.seen.keys().next().value);
+          }
+        }
+        return false;
+      }
+
+      function arenaAcceptSequence(event, data, meta) {
+        const source = (meta && meta.source) || (data && (data.id || data.host || data.from));
+        const seq = Number(meta && meta.s) || 0;
+        const rec = source ? ARENA.peers.get(source) : null;
+        if (!rec || !seq) return true;
+        if (event === "st") {
+          if (seq <= rec.lastStateSeq) return false;
+          rec.lastStateSeq = seq;
+        } else if (event === "world") {
+          if (seq <= rec.lastWorldSeq) return false;
+          rec.lastWorldSeq = seq;
+        }
+        return true;
+      }
+
+      function arenaOnEvent(event, data, meta = {}) {
         if (!data || typeof data !== "object") return;
+        if (arenaMessageSeen(meta.mid)) return;
+        if (event === "rtc-offer" || event === "rtc-answer" || event === "rtc-ice") {
+          arenaHandleRtcSignal(event, data);
+          return;
+        }
+        if (!arenaAcceptSequence(event, data, meta)) return;
         if (event === "hello") {
           if (data.id === ARENA.myId) return;
           const known = ARENA.peers.has(data.id);
@@ -2080,7 +2439,7 @@
           }
         }
         ARENA.joined = false;
-        ARENA.isHost = false;
+        if (!arenaHasDirect()) ARENA.isHost = false;
       }
 
       function arenaConnect() {
@@ -2138,7 +2497,12 @@
             return;
           }
           if (d.event === "broadcast" && d.payload) {
-            arenaOnEvent(d.payload.event, d.payload.payload);
+            arenaOnEvent(d.payload.event, d.payload.payload, {
+              mid: d.payload.mid,
+              s: d.payload.s,
+              source: d.payload.from,
+              transport: "relay"
+            });
           }
         };
         sock.onclose = () => {
@@ -2150,7 +2514,7 @@
             ARENA.hbTimer = 0;
           }
           arenaGoBtn.disabled = true;
-          ARENA.isHost = false;
+          if (!arenaHasDirect()) ARENA.isHost = false;
           setArenaStatus("连接断开，正在重连…", false);
           ARENA.tries += 1;
           ARENA.relTimer = setTimeout(arenaConnect, Math.min(8000, 1200 * ARENA.tries));
@@ -2172,7 +2536,7 @@
       }
 
       function arenaMaybePub() {
-        if (!ARENA.on || !ARENA.joined) return;
+        if (!ARENA.on || (!ARENA.joined && !arenaHasDirect())) return;
         const now = Date.now();
         if (now - ARENA.lastStateAt < ARENA_STATE_MS) return;
         ARENA.lastStateAt = now;
@@ -2275,6 +2639,17 @@
         if (!ARENA.on) return;
         const now = Date.now();
         arenaMaybePub();
+        if (ARENA.rtcSupported) {
+          for (const rec of ARENA.peers.values()) {
+            if (!rec.pc && now >= (rec.retryAt || 0)) {
+              arenaEnsurePeer(rec.id);
+            } else if (rec.pc && !arenaPeerDirect(rec) && now - (rec.pcAt || now) > 15000 && now >= (rec.retryAt || 0)) {
+              rec.retryAt = now + ARENA_RTC_RETRY_MS;
+              arenaClosePeerConnection(rec);
+              arenaRefreshPeerTransport(rec.id);
+            }
+          }
+        }
         let expired = false;
         for (const [id, p] of ARENA.peers) {
           if (now - p.seen > ARENA_REMOTE_TTL) {
@@ -2284,6 +2659,7 @@
         }
         if (expired) arenaRefreshHost();
         if (expired || ARENA.dirtyList) renderArenaList();
+        if (ARENA.transportDirty) arenaUpdateTransportLabel();
         ARENA.hudDirty = true;
         renderArenaHud();
         if (ARENA.startMs) {
@@ -2323,7 +2699,7 @@
       function showArena(prefill) {
         if (prefill) arenaCodeEl.value = prefill;
         arenaNameEl.value = board.nickname;
-        if (arenaBuildEl) arenaBuildEl.textContent = "服务器 " + ARENA_BUILD + " · 共享战场";
+        arenaUpdateTransportLabel();
         startScreen.classList.add("hidden");
         endScreen.classList.add("hidden");
         arenaScreen.classList.remove("hidden");
@@ -2342,9 +2718,11 @@
         selectMode(1, false);
         ARENA.on = true;
         ARENA.roundSize = null;
+        arenaCloseAllPeers();
         ARENA.peers.clear();
         ARENA.remote.clear();
         ARENA.remoteBullets.clear();
+        ARENA.seen.clear();
         ARENA.snap = null;
         ARENA.startMs = 0;
         ARENA.dirtyList = true;
@@ -2367,6 +2745,7 @@
         ARENA.on = false;
         ARENA.startMs = 0;
         ARENA.roundSize = null;
+        arenaCloseAllPeers();
         ARENA.peers.clear();
         ARENA.remote.clear();
         ARENA.remoteBullets.clear();
