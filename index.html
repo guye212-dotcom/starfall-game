@@ -2066,7 +2066,7 @@
       let cloudBoardCache = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v26";
+      const ARENA_BUILD = "v27";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -3574,7 +3574,7 @@
           body: JSON.stringify({ email, password, options: { data: { nickname } } })
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.msg_description || data.message || "注册失败");
+        if (!res.ok) throw new Error(authErrorText(data, "注册失败"));
         return data;
       }
       async function authLogin(email, password) {
@@ -3584,8 +3584,20 @@
           body: JSON.stringify({ email, password })
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.msg_description || data.message || "登录失败");
+        if (!res.ok) throw new Error(authErrorText(data, "登录失败"));
         return data;
+      }
+      function authErrorText(data, fallback) {
+        const raw = data.msg || data.msg_description || data.message || data.error_description || data.error || fallback;
+        const text = String(raw);
+        if (text.includes("Invalid login credentials")) return "账号或密码错误";
+        if (text.includes("Email not confirmed") || text.includes("email_not_confirmed")) return "邮箱未确认：请先去邮箱点确认邮件里的链接，再回来登录";
+        if (text.includes("already registered") || text.includes("email_exists")) return "该邮箱已注册，请切换到「登录」";
+        if (text.includes("Email address") && text.includes("invalid")) return "邮箱格式无效，换一个真实邮箱试试";
+        if (text.includes("Password should be")) return "密码太短：至少 6 位";
+        if (text.includes("Signup requires a valid password")) return "密码太短：至少 6 位";
+        if (text.includes("rate limit") || text.includes("Too many")) return "请求太频繁，稍等一下再试";
+        return text === fallback ? fallback : `${fallback}：${text}`;
       }
       async function authMe(token) {
         const res = await fetch(`${SB_AUTH}/user`, { headers: authHeaders(token) });
@@ -6219,7 +6231,11 @@
         accountStatus.textContent = "处理中…";
         try {
           if (accountMode === "register") {
-            await authSignup(email, pass, nick);
+            const signup = await authSignup(email, pass, nick);
+            if (signup && signup.user && !signup.session) {
+              accountStatus.textContent = "注册成功，请先到邮箱点确认邮件里的链接，再点「登录并绑定」";
+              return;
+            }
           }
           const data = await authLogin(email, pass);
           const user = await authMe(data.access_token);
