@@ -1638,7 +1638,7 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v13";
+      const ARENA_BUILD = "v14";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -3561,11 +3561,32 @@
         waveEl.textContent = String(state.wave).padStart(2, "0");
       }
 
+      function enemyTargetable(enemy) {
+        return !enemy.dead &&
+          enemy.x >= 0 &&
+          enemy.x <= state.width &&
+          enemy.y >= 0 &&
+          enemy.y <= state.height;
+      }
+
+      function combatantCount() {
+        let count = 0;
+        for (const pl of players) {
+          if (pl.alive) count += 1;
+        }
+        if (ARENA.on && ARENA.joined) {
+          for (const peer of ARENA.peers.values()) {
+            if (peer.al) count += 1;
+          }
+        }
+        return Math.max(1, count);
+      }
+
       function nearestEnemy(pl) {
         let best = null;
         let bestDistance = Infinity;
         for (const enemy of enemies) {
-          if (enemy.dead) continue;
+          if (!enemyTargetable(enemy)) continue;
           const d = distanceSq(pl, enemy);
           if (d < bestDistance) {
             bestDistance = d;
@@ -3612,7 +3633,7 @@
         addShockwave(pl.x, pl.y, pl.color, 220, 2);
         let destroyed = 0;
         for (const enemy of enemies) {
-          if (enemy.dead) continue;
+          if (!enemyTargetable(enemy)) continue;
           const dist = Math.sqrt(distanceSq(pl, enemy));
           if (dist < 230 + enemy.radius) {
             damageEnemy(enemy, enemy.maxHp + 2, true, pl);
@@ -4078,9 +4099,13 @@
         if (state.slowTimer > 0) state.slowTimer = Math.max(0, state.slowTimer - dt);
 
         if (state.spawnTimer <= 0) {
-          const count = state.wave >= 6 && Math.random() > 0.76 ? 2 : 1;
+          const fighters = combatantCount();
+          const waveExtra = state.wave >= 6 && Math.random() > 0.76 ? 1 : 0;
+          const baseCount = Math.min(3, 1 + Math.floor(fighters / 2));
+          const count = baseCount + waveExtra;
           for (let i = 0; i < count; i += 1) spawnEnemy();
-          const interval = Math.max(0.34, 1.16 - state.wave * 0.07);
+          const pressure = Math.max(0.7, 1 - (fighters - 1) * 0.06);
+          const interval = Math.max(0.28, (1.16 - state.wave * 0.07) * pressure);
           state.spawnTimer = interval * rand(0.82, 1.16);
         }
 
