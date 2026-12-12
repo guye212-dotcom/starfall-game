@@ -1743,6 +1743,7 @@
           <span>关闭</span>
         </button>
         <p class="lb-foot">登录后，成绩绑定你的账号；不同设备登录同一账号看到同一份战绩。</p>
+        <p class="arena-build" id="account-build"></p>
       </div>
     </section>
 
@@ -2066,7 +2067,7 @@
       let cloudBoardCache = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v27";
+      const ARENA_BUILD = "v28";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -6221,6 +6222,8 @@
         if (auth && auth.email) accountEmail.value = auth.email;
         accountNick.value = board.nickname || "";
         setAccountMode("login");
+        const accountBuildEl = document.getElementById("account-build");
+        if (accountBuildEl) accountBuildEl.textContent = `客户端 ${ARENA_BUILD}`;
         accountScreen.classList.remove("hidden");
       }
       document.getElementById("account-submit").addEventListener("click", async () => {
