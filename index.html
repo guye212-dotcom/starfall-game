@@ -940,6 +940,14 @@
       color: var(--cyan);
     }
 
+    .arena-build {
+      margin: 6px 0 0;
+      color: rgba(150, 168, 190, 0.5);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      text-align: center;
+    }
+
     .arena-list {
       margin-top: 10px;
     }
@@ -1366,6 +1374,7 @@
           <span>退出擂台</span>
         </button>
         <p class="lb-foot">不同设备打开同一网址、进相同房间码，即可实时比拼分数；成绩记入排行榜「擂台」页。消息走免费公共通道，偶尔会延迟一两秒。</p>
+        <p class="arena-build" id="arena-build"></p>
       </div>
     </section>
 
@@ -1425,6 +1434,7 @@
       const arenaGoBtn = document.getElementById("arena-go");
       const arenaCountEl = document.getElementById("arena-count");
       const countNumEl = document.getElementById("count-num");
+      const arenaBuildEl = document.getElementById("arena-build");
 
       const TAU = Math.PI * 2;
       const STORAGE_KEY = "starfall-arcade-v1";
@@ -1542,6 +1552,25 @@
         startMs: 0,
         dirtyList: true,
         hudDirty: true,
+        net: "none",
+        es: null,
+        esOk: false,
+        wsTries: 0,
+        pollTimer: 0,
+        pollAbort: null,
+        pollBusy: false,
+        pollGap: 4000,
+        netFails: 0,
+        maxTime: 0,
+        seenIds: [],
+        seenSet: new Set(),
+        lastSig: "",
+        penalty: 12000,
+        hiAt: 0,
+        txOk: false,
+        rxAt: 0,
+        up: false,
+        upAt: 0,
         ranked() {
           return [...this.peers.values()].sort((a, b) => (b.sc || 0) - (a.sc || 0) || a.id.localeCompare(b.id));
         }
@@ -1549,6 +1578,10 @@
 
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
+      const ARENA_BUILD = "v4";
+      const ARENA_PUB_MIN = 3000;
+      const ARENA_PUB_BEAT = 8000;
+      const ARENA_PEER_TTL = 32000;
 
       function arenaName() {
         return board.nickname.trim() || "飞行员";
@@ -1560,6 +1593,19 @@
 
       function arenaWsUrl() {
         return "wss://ntfy.sh/starfall-arena-" + ARENA.code + "/ws?since=none";
+      }
+
+      function arenaSseUrl() {
+        return "https://ntfy.sh/starfall-arena-" + ARENA.code + "/sse?since=none";
+      }
+
+      function arenaNoteId(id) {
+        if (!id || ARENA.seenSet.has(id)) return;
+        ARENA.seenSet.add(id);
+        ARENA.seenIds.push(id);
+        if (ARENA.seenIds.length > 400) {
+          ARENA.seenSet.delete(ARENA.seenIds.shift());
+        }
       }
 
       function arenaMe() {
@@ -1583,17 +1629,27 @@
         if (!ARENA.on) return;
         const now = Date.now();
         if (now < ARENA.pubFailUntil) return;
-        if (!urgent && now - ARENA.lastPub < 1300) return;
+        if (!urgent && now - ARENA.lastPub < ARENA_PUB_MIN) return;
         ARENA.lastPub = now;
         if (!obj.id) obj.id = ARENA.myId;
         if (!obj.nm) obj.nm = arenaName();
         fetch(arenaUrl(), { method: "POST", body: JSON.stringify(obj), keepalive: Boolean(urgent) })
           .then((r) => {
-            if (r.status === 429) ARENA.pubFailUntil = Date.now() + 20000;
-            else if (!r.ok) ARENA.pubFailUntil = Date.now() + 4000;
+            if (r.status === 429) {
+              ARENA.pubFailUntil = Date.now() + ARENA.penalty;
+              ARENA.penalty = Math.min(60000, ARENA.penalty * 2);
+              ARENA.txOk = false;
+            } else if (!r.ok) {
+              ARENA.pubFailUntil = Date.now() + 6000;
+              ARENA.txOk = false;
+            } else {
+              ARENA.penalty = 12000;
+              ARENA.txOk = true;
+            }
           })
           .catch(() => {
-            ARENA.pubFailUntil = Date.now() + 4000;
+            ARENA.pubFailUntil = Date.now() + 6000;
+            ARENA.txOk = false;
           });
       }
 
@@ -1602,47 +1658,261 @@
         arenaStatusEl.classList.toggle("live", Boolean(live));
       }
 
-      function arenaCloseWs() {
+      function arenaStopPoll() {
+        if (ARENA.pollTimer) {
+          clearTimeout(ARENA.pollTimer);
+          ARENA.pollTimer = 0;
+        }
+        if (ARENA.pollAbort) {
+          try { ARENA.pollAbort.abort(); } catch {
+            // ignore
+          }
+          ARENA.pollAbort = null;
+        }
+        ARENA.pollBusy = false;
+      }
+
+      function arenaStopNet() {
         if (ARENA.wsTimer) {
           clearTimeout(ARENA.wsTimer);
           ARENA.wsTimer = 0;
         }
+        arenaStopPoll();
+        if (ARENA.es) {
+          const es = ARENA.es;
+          ARENA.es = null;
+          es.onopen = null;
+          es.onmessage = null;
+          es.onerror = null;
+          try { es.close(); } catch {
+            // ignore
+          }
+        }
         if (ARENA.ws) {
           const ws = ARENA.ws;
           ARENA.ws = null;
+          ws.onopen = null;
+          ws.onmessage = null;
           ws.onclose = null;
           try { ws.close(); } catch {
             // ignore
           }
         }
+        ARENA.net = "none";
+        ARENA.up = false;
       }
 
-      function arenaConnect() {
-        arenaCloseWs();
-        const ws = new WebSocket(arenaWsUrl());
-        ARENA.ws = ws;
-        ws.onopen = () => {
-          setArenaStatus("已连接 · 房间 " + ARENA.code, true);
-          arenaGoBtn.disabled = false;
+      function arenaUp(label) {
+        if (!ARENA.on) return;
+        ARENA.up = true;
+        ARENA.upAt = Date.now();
+        ARENA.netFails = 0;
+        setArenaStatus("已连接 · 房间 " + ARENA.code + " · " + label, true);
+        arenaGoBtn.disabled = false;
+        const now = Date.now();
+        if (now - ARENA.hiAt > 6000) {
+          ARENA.hiAt = now;
           arenaSend({ t: "hi" }, true);
+        }
+      }
+
+      function arenaDown(text) {
+        if (!ARENA.on) return;
+        ARENA.up = false;
+        arenaGoBtn.disabled = true;
+        setArenaStatus(text, false);
+      }
+
+      function arenaIngest(raw) {
+        let d;
+        try { d = JSON.parse(raw); } catch { return; }
+        if (!d || typeof d !== "object") return;
+        if (typeof d.time === "number") {
+          const off = d.time * 1000 + 500 - Date.now();
+          if (Math.abs(off) < 600000) ARENA.clockOff = off;
+          if (d.time > ARENA.maxTime) ARENA.maxTime = d.time;
+        }
+        if (d.id) {
+          if (ARENA.seenSet.has(d.id)) return;
+          arenaNoteId(d.id);
+        }
+        if (d.event !== "message" || !d.message) return;
+        let m;
+        try { m = JSON.parse(d.message); } catch { return; }
+        if (!m || m.id === ARENA.myId) return;
+        ARENA.rxAt = Date.now();
+        arenaHandle(m);
+      }
+
+      function arenaTryWs() {
+        if (!ARENA.on) return;
+        let ws = null;
+        try { ws = new WebSocket(arenaWsUrl()); } catch { ws = null; }
+        if (!ws) {
+          arenaTrySse();
+          return;
+        }
+        ARENA.ws = ws;
+        let opened = false;
+        const guard = setTimeout(() => {
+          if (opened) return;
+          try { ws.close(); } catch {
+            // ignore
+          }
+        }, 4500);
+        ws.onopen = () => {
+          clearTimeout(guard);
+          opened = true;
+          ARENA.net = "ws";
+          ARENA.upAt = Date.now();
+          arenaStopPoll();
+          arenaUp("实时通道");
         };
-        ws.onmessage = (ev) => {
-          let d;
-          try { d = JSON.parse(ev.data); } catch { return; }
-          if (typeof d.time === "number") ARENA.clockOff = d.time * 1000 + 500 - Date.now();
-          if (d.event !== "message" || !d.message) return;
-          let m;
-          try { m = JSON.parse(d.message); } catch { return; }
-          if (!m || m.id === ARENA.myId) return;
-          arenaHandle(m);
-        };
+        ws.onmessage = (ev) => arenaIngest(ev.data);
         ws.onclose = () => {
-          if (!ARENA.on) return;
-          if (ARENA.ws === ws) ARENA.ws = null;
-          arenaGoBtn.disabled = true;
-          setArenaStatus("通道断开，正在重连…", false);
-          ARENA.wsTimer = setTimeout(arenaConnect, 2500);
+          clearTimeout(guard);
+          if (!ARENA.on || ARENA.ws !== ws) return;
+          ARENA.ws = null;
+          ARENA.up = false;
+          if (opened) {
+            ARENA.net = "none";
+            arenaTrySse();
+            return;
+          }
+          ARENA.wsTries++;
+          if (ARENA.wsTries >= 2) arenaTrySse();
+          else ARENA.wsTimer = setTimeout(arenaTryWs, 1500);
         };
+      }
+
+      function arenaTrySse() {
+        if (!ARENA.on) return;
+        let es = null;
+        if (typeof EventSource === "function") {
+          try { es = new EventSource(arenaSseUrl()); } catch { es = null; }
+        }
+        if (!es) {
+          arenaTryPoll();
+          return;
+        }
+        ARENA.es = es;
+        let opened = false;
+        const drop = function () {
+          ARENA.es = null;
+          try { es.close(); } catch {
+            // ignore
+          }
+          arenaTryPoll();
+        };
+        const guard = setTimeout(() => {
+          if (!opened && ARENA.es === es) drop();
+        }, 7000);
+        es.onopen = () => {
+          clearTimeout(guard);
+          opened = true;
+          ARENA.net = "sse";
+          ARENA.upAt = Date.now();
+          arenaStopPoll();
+          arenaUp("长连通道");
+        };
+        es.onmessage = (ev) => {
+          clearTimeout(guard);
+          if (!opened) {
+            opened = true;
+            ARENA.net = "sse";
+            ARENA.upAt = Date.now();
+            arenaStopPoll();
+            arenaUp("长连通道");
+          }
+          arenaIngest(ev.data);
+        };
+        es.onerror = () => {
+          clearTimeout(guard);
+          if (!ARENA.on || ARENA.es !== es) return;
+          ARENA.net = "none";
+          ARENA.up = false;
+          drop();
+        };
+      }
+
+      function arenaTryPoll() {
+        if (!ARENA.on) return;
+        arenaStopPoll();
+        ARENA.net = "poll";
+        ARENA.pollGap = 4000;
+        ARENA.netFails = 0;
+        arenaSend({ t: "hi" }, true);
+        arenaPollOnce();
+      }
+
+      function arenaPollOnce() {
+        if (!ARENA.on || ARENA.pollBusy || ARENA.net !== "poll") return;
+        ARENA.pollBusy = true;
+        const ac = new AbortController();
+        ARENA.pollAbort = ac;
+        const since = ARENA.maxTime || Math.floor(Date.now() / 1000) - 3;
+        fetch(arenaUrl() + "/json?since=" + since + "&poll=1", { cache: "no-store", signal: ac.signal })
+          .then((r) => {
+            if (r.status === 429) {
+              ARENA.pollGap = Math.min(20000, Math.max(8000, ARENA.pollGap) * 2);
+              return null;
+            }
+            if (!r.ok) {
+              ARENA.pollGap = Math.min(20000, ARENA.pollGap + 4000);
+              return null;
+            }
+            return r.text();
+          })
+          .then((txt) => {
+            if (txt === null || txt === undefined) return;
+            if (!ARENA.up) arenaUp("轮询通道");
+            if (ARENA.pollGap !== 4000) ARENA.pollGap = 4000;
+            const rows = txt.split("\n");
+            for (let i = 0; i < rows.length; i++) {
+              if (rows[i].trim()) arenaIngest(rows[i]);
+            }
+          })
+          .catch(() => {
+            if (!ARENA.on || ARENA.net !== "poll") return;
+            ARENA.netFails++;
+            if (ARENA.netFails >= 4) {
+              ARENA.net = "none";
+              arenaStopPoll();
+              arenaDown("公共通道没有响应，请切换网络或稍后再试");
+              return;
+            }
+          })
+          .finally(() => {
+            ARENA.pollBusy = false;
+            ARENA.pollAbort = null;
+            if (!ARENA.on || ARENA.net !== "poll") return;
+            ARENA.pollTimer = setTimeout(arenaPollOnce, ARENA.pollGap);
+          });
+      }
+
+      function arenaStartNet() {
+        arenaStopNet();
+        ARENA.maxTime = Math.floor(Date.now() / 1000) - 3;
+        ARENA.seenIds = [];
+        ARENA.seenSet = new Set();
+        ARENA.wsTries = 0;
+        ARENA.netFails = 0;
+        ARENA.penalty = 12000;
+        ARENA.hiAt = 0;
+        ARENA.lastSig = "";
+        arenaTryWs();
+      }
+
+      function arenaMaybePub() {
+        if (ARENA.net === "none" || !ARENA.up) return;
+        const now = Date.now();
+        if (now < ARENA.pubFailUntil) return;
+        const me = arenaMe();
+        const sig = me.sc + "|" + me.wv + "|" + me.al + "|" + me.sh + "|" + me.ph;
+        const gap = sig === ARENA.lastSig ? ARENA_PUB_BEAT : ARENA_PUB_MIN;
+        if (now - ARENA.lastPub < gap) return;
+        ARENA.lastSig = sig;
+        arenaSend({ t: "s", ...me });
       }
 
       function arenaHandle(m) {
@@ -1759,12 +2029,17 @@
       function arenaTick() {
         if (!ARENA.on) return;
         const now = Date.now();
-        if (ARENA.ws && ARENA.ws.readyState === 1 && now - ARENA.lastPub >= 1300) {
-          arenaSend({ t: "s", ...arenaMe() });
+        arenaMaybePub();
+        if (ARENA.net === "poll" && ARENA.up && state.mode !== "playing" && now - ARENA.upAt > 45000) {
+          ARENA.upAt = now;
+          ARENA.wsTries = 0;
+          ARENA.net = "none";
+          arenaStopPoll();
+          arenaTryWs();
         }
         let expired = false;
         for (const [id, p] of ARENA.peers) {
-          if (now - p.seen > 15000) {
+          if (now - p.seen > ARENA_PEER_TTL) {
             ARENA.peers.delete(id);
             expired = true;
           }
@@ -1798,7 +2073,7 @@
       }
 
       function arenaStartRace() {
-        if (!ARENA.on || (ARENA.ws && ARENA.ws.readyState !== 1)) return;
+        if (!ARENA.on || ARENA.net === "none") return;
         const at = Math.round((Date.now() + ARENA.clockOff) / 1000) + 8;
         arenaSend({ t: "go", at }, true);
         arenaArmStart(at);
@@ -1807,6 +2082,7 @@
       function showArena(prefill) {
         if (prefill) arenaCodeEl.value = prefill;
         arenaNameEl.value = board.nickname;
+        if (arenaBuildEl) arenaBuildEl.textContent = "通道 " + ARENA_BUILD + " 实时/长连/轮询自动切换";
         startScreen.classList.add("hidden");
         endScreen.classList.add("hidden");
         arenaScreen.classList.remove("hidden");
@@ -1834,7 +2110,8 @@
         }
         setArenaStatus("正在连接通道…", false);
         arenaGoBtn.disabled = true;
-        arenaConnect();
+        ARENA.up = false;
+        arenaStartNet();
         renderArenaList();
         if (!ARENA.timer) ARENA.timer = setInterval(arenaTick, 400);
       }
@@ -1850,7 +2127,7 @@
           clearInterval(ARENA.timer);
           ARENA.timer = 0;
         }
-        arenaCloseWs();
+        arenaStopNet();
         arenaCountEl.classList.add("hidden");
         mpBoardEl.style.display = "none";
         gameEl.classList.remove("arena-play");
