@@ -1807,7 +1807,7 @@
       const TAU = Math.PI * 2;
       const STORAGE_KEY = "starfall-arcade-v1";
       const LB_KEY = "starfall-leaderboard-v1";
-      const LB_MAX = 10;
+      const LB_MAX = 1000;
       const MP_COUNT_KEY = "starfall-player-count";
       const board = { nickname: "", scores: [] };
       let lastRunTs = 0;
@@ -2027,7 +2027,7 @@
       let cloudBoardCache = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v23";
+      const ARENA_BUILD = "v24";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -3501,7 +3501,7 @@
 
       async function fetchCloudBoard(mode) {
         try {
-          const res = await fetch(`${SB_REST}?select=*&mode=eq.${mode || 1}&order=score.desc,ts.desc&limit=20`, {
+          const res = await fetch(`${SB_REST}?select=*&mode=eq.${mode || 1}&order=score.desc,ts.desc&limit=1000`, {
             headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY }
           });
           if (!res.ok) return [];
