@@ -1029,7 +1029,11 @@
     }
 
     #game.arena-play .shield-panel {
-      visibility: hidden;
+      visibility: visible;
+    }
+
+    #game.arena-play .mp-board {
+      bottom: calc(76px + env(safe-area-inset-bottom));
     }
 
     #game.arena-play .bottom {
@@ -1638,7 +1642,7 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v14";
+      const ARENA_BUILD = "v15";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
