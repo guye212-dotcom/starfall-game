@@ -1954,6 +1954,81 @@
           bullet: "#ffc857",
           bulletCore: "#fff8dc",
           requirement: { kind: "wave", value: 12 }
+        },
+        {
+          id: "prism", name: "棱光", code: "PRISM", desc: "旋转棱镜折射光环",
+          accent: "#9ff5ff", accent2: "#ffb3f5", hull: "#f2ffff", flame: "#b8faff", flame2: "#ff9ff3",
+          bullet: "#a8f0ff", bulletCore: "#e8ffff", halo: "prism", requirement: { kind: "wave", value: 15 }
+        },
+        {
+          id: "nebula", name: "星云", code: "NEBULA", desc: "双星轨道环绕与云雾辉光",
+          accent: "#c9a7ff", accent2: "#7ee0ff", hull: "#f4efff", flame: "#d8baff", flame2: "#7ec8ff",
+          bullet: "#c9a7ff", bulletCore: "#f4efff", halo: "orbit", requirement: { kind: "wave", value: 18 }
+        },
+        {
+          id: "flux", name: "磁流", code: "FLUX", desc: "脉冲磁场呼吸环",
+          accent: "#8affc1", accent2: "#7ee0ff", hull: "#effff7", flame: "#a8ffcf", flame2: "#5ab9ff",
+          bullet: "#8affc1", bulletCore: "#effff7", halo: "pulse", requirement: { kind: "score", value: 30000 }
+        },
+        {
+          id: "void", name: "虚空", code: "VOID", desc: "反转双环虚影",
+          accent: "#b8a8ff", accent2: "#ff8ca8", hull: "#f0ecff", flame: "#c8b8ff", flame2: "#ff8ca8",
+          bullet: "#b8a8ff", bulletCore: "#f0ecff", halo: "ring", requirement: { kind: "wave", value: 22 }
+        },
+        {
+          id: "nova", name: "新星", code: "NOVA", desc: "八向星芒爆发光晕",
+          accent: "#ffd166", accent2: "#ff8fa3", hull: "#fff8e8", flame: "#ffe28a", flame2: "#ff8fa3",
+          bullet: "#ffd166", bulletCore: "#fff8e8", halo: "flare", requirement: { kind: "score", value: 60000 }
+        },
+        {
+          id: "galaxy", name: "银河", code: "GALAXY", desc: "旋臂螺旋星盘",
+          accent: "#a8c8ff", accent2: "#ffd9a8", hull: "#f0f6ff", flame: "#b8d8ff", flame2: "#ffd9a8",
+          bullet: "#a8c8ff", bulletCore: "#f0f6ff", halo: "spiral", requirement: { kind: "wave", value: 26 }
+        },
+        {
+          id: "comet", name: "彗星", code: "COMET", desc: "彗尾拖曳与前方亮点",
+          accent: "#a8fff0", accent2: "#ffc8f0", hull: "#effffb", flame: "#b8fff5", flame2: "#ffc8f0",
+          bullet: "#a8fff0", bulletCore: "#effffb", halo: "comet", requirement: { kind: "wave", value: 30 }
+        },
+        {
+          id: "plasma", name: "等离子", code: "PLASMA", desc: "高频呼吸双脉冲",
+          accent: "#ff9ff3", accent2: "#8affc1", hull: "#fff0fb", flame: "#ffb8f8", flame2: "#8affc1",
+          bullet: "#ff9ff3", bulletCore: "#fff0fb", halo: "pulse2", requirement: { kind: "score", value: 120000 }
+        },
+        {
+          id: "crystal", name: "晶界", code: "CRYSTAL", desc: "六棱晶格折射",
+          accent: "#bff5ff", accent2: "#e0c8ff", hull: "#f7ffff", flame: "#d5faff", flame2: "#e0c8ff",
+          bullet: "#bff5ff", bulletCore: "#f7ffff", halo: "prism2", requirement: { kind: "wave", value: 35 }
+        },
+        {
+          id: "eclipse", name: "蚀影", code: "ECLIPSE", desc: "暗环蚀月与边缘辉光",
+          accent: "#c8b8ff", accent2: "#ffcf8a", hull: "#f2efff", flame: "#d8ccff", flame2: "#ffcf8a",
+          bullet: "#c8b8ff", bulletCore: "#f2efff", halo: "eclipse", requirement: { kind: "wave", value: 40 }
+        },
+        {
+          id: "quasar", name: "类星体", code: "QUASAR", desc: "十二射线喷流与脉动星核",
+          accent: "#ffe28a", accent2: "#9ff5ff", hull: "#fffbe8", flame: "#fff0b8", flame2: "#9ff5ff",
+          bullet: "#ffe28a", bulletCore: "#fffbe8", halo: "nova", requirement: { kind: "score", value: 250000 }
+        },
+        {
+          id: "supernova", name: "超新星", code: "SUPERNOVA", desc: "爆发星芒与扩散冲击环",
+          accent: "#ffb86b", accent2: "#ff8fa3", hull: "#fff4e8", flame: "#ffd0a0", flame2: "#ff8fa3",
+          bullet: "#ffb86b", bulletCore: "#fff4e8", halo: "nova2", requirement: { kind: "wave", value: 45 }
+        },
+        {
+          id: "singularity", name: "奇点", code: "SINGULARITY", desc: "坍缩环与环绕粒子",
+          accent: "#b8a8ff", accent2: "#8affc1", hull: "#f0ecff", flame: "#c8b8ff", flame2: "#8affc1",
+          bullet: "#b8a8ff", bulletCore: "#f0ecff", halo: "singularity", requirement: { kind: "score", value: 500000 }
+        },
+        {
+          id: "eternity", name: "永恒", code: "ETERNITY", desc: "三层时之环与环绕碎片",
+          accent: "#ffe9b8", accent2: "#b8f0ff", hull: "#fffdf2", flame: "#fff2cc", flame2: "#b8f0ff",
+          bullet: "#ffe9b8", bulletCore: "#fffdf2", halo: "eternity", requirement: { kind: "wave", value: 50 }
+        },
+        {
+          id: "apex", name: "终焉", code: "APEX", desc: "全效叠加：射线、双轨、脉冲与星屑",
+          accent: "#ffffff", accent2: "#ffd166", hull: "#ffffff", flame: "#fff8dc", flame2: "#ff8fa3",
+          bullet: "#ffffff", bulletCore: "#ffffff", halo: "apex", requirement: { kind: "score", value: 1000000 }
         }
       ];
       const SKIN_BY_ID = new Map(SKINS.map((skin) => [skin.id, skin]));
@@ -2067,7 +2142,7 @@
       let cloudBoardCache = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v29";
+      const ARENA_BUILD = "v30";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -4031,8 +4106,10 @@
           tone(1040, 0.055, "triangle", 0.0045, 180, 0.012);
         }
         if (kind === "break") {
-          tone(125, 0.13, "sawtooth", 0.02, -55);
-          setTimeout(() => tone(82, 0.1, "square", 0.012, -20), 28);
+          tone(980, 0.09, "sine", 0.014, 140);
+          tone(1470, 0.08, "sine", 0.009, 90, 0.035);
+          setTimeout(() => tone(1960, 0.1, "sine", 0.007, 60), 62);
+          setTimeout(() => tone(180, 0.07, "sine", 0.012, -70), 10);
         }
         if (kind === "shard") {
           tone(720, 0.07, "sine", 0.018, 220);
@@ -5257,6 +5334,195 @@
             ctx.lineTo(Math.cos(angle) * (radius + (i % 2 ? 15 : 18)), Math.sin(angle) * (radius + (i % 2 ? 15 : 18)));
             ctx.strokeStyle = hexToRgba(i % 3 ? skin.accent : skin.accent2, 0.35 * strength);
             ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        } else if (skin.halo) {
+          const rich = state.playerCount <= 2 && bullets.length < 46;
+          const t = state.time;
+          const breathe = 0.5 + Math.sin(t * 3) * 0.5;
+          if (!rich) {
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 9 + breathe * 2, 0, TAU);
+            ctx.strokeStyle = hexToRgba(skin.accent, 0.22 * strength);
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          } else if (skin.halo === "prism" || skin.halo === "prism2") {
+            const sides = skin.halo === "prism" ? 3 : 6;
+            ctx.rotate(t * 0.7);
+            ctx.beginPath();
+            for (let i = 0; i <= sides; i += 1) {
+              const a = (i / sides) * TAU;
+              const px = Math.cos(a) * (radius + 10);
+              const py = Math.sin(a) * (radius + 10);
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = hexToRgba(skin.accent, 0.34 * strength);
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+            ctx.rotate(-t * 1.1);
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 6 + breathe * 3, 0, TAU);
+            ctx.strokeStyle = hexToRgba(skin.accent2, 0.3 * strength);
+            ctx.stroke();
+          } else if (skin.halo === "orbit") {
+            ctx.beginPath();
+            ctx.ellipse(0, 0, radius + 12, radius + 6, t * 0.5, 0, TAU);
+            ctx.strokeStyle = hexToRgba(skin.accent, 0.3 * strength);
+            ctx.stroke();
+            for (let i = 0; i < 2; i += 1) {
+              const a = t * (i ? 1.4 : -1.1) + i * Math.PI;
+              const px = Math.cos(a) * (radius + 12);
+              const py = Math.sin(a) * (radius + 6) * 0.5;
+              ctx.beginPath();
+              ctx.arc(px, py, 2.2, 0, TAU);
+              ctx.fillStyle = hexToRgba(i ? skin.accent2 : skin.accent, 0.5 * strength);
+              ctx.fill();
+            }
+          } else if (skin.halo === "pulse" || skin.halo === "pulse2") {
+            for (let i = 0; i < 2; i += 1) {
+              const ph = (t * 1.6 + i * 0.5) % 1;
+              ctx.beginPath();
+              ctx.arc(0, 0, radius + 6 + ph * 12, 0, TAU);
+              ctx.strokeStyle = hexToRgba(i ? skin.accent2 : skin.accent, (0.34 * (1 - ph)) * strength);
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+            }
+          } else if (skin.halo === "ring") {
+            ctx.rotate(t * 0.8);
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 11, 0, TAU);
+            ctx.setLineDash([6, 5]);
+            ctx.strokeStyle = hexToRgba(skin.accent, 0.34 * strength);
+            ctx.stroke();
+            ctx.rotate(-t * 1.6);
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 7, 0, TAU);
+            ctx.setLineDash([3, 8]);
+            ctx.strokeStyle = hexToRgba(skin.accent2, 0.3 * strength);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else if (skin.halo === "flare") {
+            ctx.rotate(t * 0.9);
+            for (let i = 0; i < 8; i += 1) {
+              const a = (i / 8) * TAU;
+              const len = radius + (i % 2 ? 12 : 16) + breathe * 3;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * (radius + 6), Math.sin(a) * (radius + 6));
+              ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+              ctx.strokeStyle = hexToRgba(i % 2 ? skin.accent2 : skin.accent, 0.4 * strength);
+              ctx.lineWidth = 1.1;
+              ctx.stroke();
+            }
+          } else if (skin.halo === "spiral") {
+            ctx.rotate(t * 1.1);
+            for (let arm = 0; arm < 2; arm += 1) {
+              ctx.beginPath();
+              for (let i = 0; i <= 16; i += 1) {
+                const a = (i / 16) * 2.6 + arm * Math.PI;
+                const rr = radius + 4 + i * 0.8;
+                const px = Math.cos(a) * rr;
+                const py = Math.sin(a) * rr;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.strokeStyle = hexToRgba(arm ? skin.accent2 : skin.accent, 0.3 * strength);
+              ctx.lineWidth = 1.1;
+              ctx.stroke();
+            }
+          } else if (skin.halo === "comet") {
+            const a0 = t * 1.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 10, a0, a0 + 2.2);
+            ctx.strokeStyle = hexToRgba(skin.accent, 0.36 * strength);
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            const hx = Math.cos(a0 + 2.2) * (radius + 10);
+            const hy = Math.sin(a0 + 2.2) * (radius + 10);
+            ctx.beginPath();
+            ctx.arc(hx, hy, 2.6, 0, TAU);
+            ctx.fillStyle = hexToRgba(skin.accent2, 0.55 * strength);
+            ctx.fill();
+          } else if (skin.halo === "eclipse") {
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 11, 0, TAU);
+            ctx.strokeStyle = hexToRgba(skin.accent, 0.4 * strength);
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            const ca = t * 0.9;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 11, ca, ca + 1.6);
+            ctx.strokeStyle = hexToRgba(skin.accent2, 0.5 * strength);
+            ctx.stroke();
+          } else if (skin.halo === "nova" || skin.halo === "nova2") {
+            const rays = skin.halo === "nova" ? 12 : 10;
+            ctx.rotate(t * 0.6);
+            for (let i = 0; i < rays; i += 1) {
+              const a = (i / rays) * TAU;
+              const len = radius + (i % 2 ? 10 : 18) + breathe * 4;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * (radius + 5), Math.sin(a) * (radius + 5));
+              ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+              ctx.strokeStyle = hexToRgba(i % 2 ? skin.accent2 : skin.accent, 0.42 * strength);
+              ctx.lineWidth = i % 2 ? 1 : 1.6;
+              ctx.stroke();
+            }
+            ctx.rotate(-t * 0.6);
+            const ph = (t * 0.8) % 1;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 8 + ph * 10, 0, TAU);
+            ctx.strokeStyle = hexToRgba(skin.accent, 0.3 * (1 - ph) * strength);
+            ctx.stroke();
+          } else if (skin.halo === "singularity") {
+            const ph = (t * 0.7) % 1;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 14 - ph * 9, 0, TAU);
+            ctx.strokeStyle = hexToRgba(skin.accent, 0.4 * strength);
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            for (let i = 0; i < 4; i += 1) {
+              const a = t * 1.8 + i * (TAU / 4);
+              const rr = radius + 9;
+              ctx.beginPath();
+              ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, 1.8, 0, TAU);
+              ctx.fillStyle = hexToRgba(skin.accent2, 0.5 * strength);
+              ctx.fill();
+            }
+          } else if (skin.halo === "eternity") {
+            for (let i = 0; i < 3; i += 1) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, radius + 8 + i * 4, radius + 5 + i * 3, t * (i % 2 ? 0.5 : -0.4) + i, 0, TAU);
+              ctx.strokeStyle = hexToRgba(i % 2 ? skin.accent2 : skin.accent, (0.26 - i * 0.04) * strength);
+              ctx.stroke();
+            }
+            for (let i = 0; i < 5; i += 1) {
+              const a = t * 1.2 + i * (TAU / 5);
+              ctx.beginPath();
+              ctx.arc(Math.cos(a) * (radius + 16), Math.sin(a) * (radius + 10), 1.6, 0, TAU);
+              ctx.fillStyle = hexToRgba(skin.accent, 0.4 * strength);
+              ctx.fill();
+            }
+          } else if (skin.halo === "apex") {
+            ctx.rotate(t * 0.8);
+            for (let i = 0; i < 12; i += 1) {
+              const a = (i / 12) * TAU;
+              const len = radius + (i % 2 ? 12 : 20) + breathe * 4;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * (radius + 5), Math.sin(a) * (radius + 5));
+              ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+              ctx.strokeStyle = hexToRgba(i % 2 ? skin.accent2 : skin.accent, 0.44 * strength);
+              ctx.lineWidth = i % 2 ? 1 : 1.6;
+              ctx.stroke();
+            }
+            ctx.rotate(-t * 1.6);
+            for (let i = 0; i < 2; i += 1) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, radius + 14, radius + 7, t * 0.6 + i * Math.PI / 2, 0, TAU);
+              ctx.strokeStyle = hexToRgba(i ? skin.accent2 : skin.accent, 0.3 * strength);
+              ctx.stroke();
+            }
+            const ph = (t * 0.9) % 1;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 10 + ph * 12, 0, TAU);
+            ctx.strokeStyle = hexToRgba("#ffffff", 0.35 * (1 - ph) * strength);
             ctx.stroke();
           }
         }
