@@ -1541,7 +1541,7 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v6";
+      const ARENA_BUILD = "v7";
       const ARENA_STATE_MS = 130;
       const ARENA_WORLD_MS = 110;
       const ARENA_REMOTE_TTL = 6000;
@@ -1785,8 +1785,11 @@
       }
 
       function arenaRefreshHost() {
-        let best = ARENA.myId;
-        for (const id of ARENA.peers.keys()) if (String(id) < String(best)) best = id;
+        let best = state.mode !== "over" ? ARENA.myId : "";
+        for (const [id, p] of ARENA.peers) {
+          if (!p.al) continue;
+          if (!best || String(id) < String(best)) best = id;
+        }
         ARENA.hostId = best;
         ARENA.isHost = best === ARENA.myId;
       }
