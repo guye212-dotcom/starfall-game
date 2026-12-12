@@ -1871,6 +1871,7 @@
         warnedFor: 0,
         bossWave: 0,
         nextBossWave: 5,
+        bossSpawnCount: 0,
         playerCount: 1,
         equippedSkin: "star",
         dpr: 1,
@@ -2165,7 +2166,7 @@
       let cloudBoardCache = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v31";
+      const ARENA_BUILD = "v32";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -3414,6 +3415,10 @@
       let bulletSeq = 0;
       let audio = null;
       let audioMaster = null;
+      let bossMusicTimer = 0;
+      let bossMusicStep = 0;
+      let bossMusicLevel = 1;
+      let bossMusicUrgent = false;
       let toastTimer = 0;
 
       function loadRecord() {
@@ -3866,6 +3871,8 @@
         state.warnedFor = 0;
         state.bossWave = 0;
         state.nextBossWave = 5;
+        state.bossSpawnCount = 0;
+        stopBossMusic();
         enemies = [];
         bullets = [];
         foeBullets = [];
@@ -3950,6 +3957,7 @@
       function endGame() {
         if (state.mode !== "playing") return;
         state.mode = "over";
+        stopBossMusic();
         playSound("end");
         state.slowTimer = 0;
         waveEl.classList.remove("warn");
@@ -4068,6 +4076,7 @@
         const shouldPause = typeof force === "boolean" ? force : state.mode === "playing";
         if (shouldPause && state.mode === "playing") {
           state.mode = "paused";
+          stopBossMusic();
           let leadScore = 0;
           for (const pl of players) leadScore = Math.max(leadScore, pl.score);
           pauseScoreEl.textContent = formatScore(leadScore);
@@ -4080,6 +4089,7 @@
           pauseIcon.innerHTML = '<path d="M9 5v14M15 5v14"/>';
           pauseBtn.setAttribute("aria-label", "暂停游戏");
           state.last = performance.now();
+          syncBossMusic();
         }
       }
 
@@ -4169,6 +4179,13 @@
         if (kind === "foeshoot") {
           tone(200, 0.09, "sawtooth", 0.01, -70);
         }
+        if (kind === "boss") {
+          tone(92, 0.52, "sawtooth", 0.032, -34);
+          tone(184, 0.42, "square", 0.009, -70, 0.08);
+          setTimeout(() => tone(392, 0.2, "triangle", 0.016, -150), 170);
+          setTimeout(() => tone(330, 0.24, "triangle", 0.014, -120), 410);
+          setTimeout(() => tone(262, 0.32, "sawtooth", 0.017, -90), 690);
+        }
         if (kind === "start") {
           tone(240, 0.12, "triangle", 0.018, 160);
           setTimeout(() => tone(480, 0.16, "sine", 0.02, 180), 80);
@@ -4180,6 +4197,72 @@
         }
         if (kind === "end") {
           tone(180, 0.5, "sawtooth", 0.025, -120);
+        }
+      }
+
+      function stopBossMusic() {
+        if (bossMusicTimer) clearInterval(bossMusicTimer);
+        bossMusicTimer = 0;
+        bossMusicStep = 0;
+      }
+
+      function bossMusicBeat() {
+        if (state.muted || state.mode !== "playing") {
+          stopBossMusic();
+          return;
+        }
+        ensureAudio();
+        if (!audio) return;
+        const step = bossMusicStep;
+        bossMusicStep += 1;
+        const level = bossMusicLevel;
+        const urgent = bossMusicUrgent;
+        const bass = [55, 55, 46.25, 55, 61.74, 55, 46.25, 41.2][step % 8];
+        tone(bass, 0.18, "sawtooth", 0.022 + level * 0.0008, -5);
+        if (step % 2 === 0) tone(bass * 2, 0.09, "triangle", 0.011, 12);
+        if (step % 4 === 0) {
+          tone(880, 0.055, "square", 0.006, -180);
+          tone(1760, 0.045, "sine", 0.0035, -320, 0.035);
+        }
+        if (step % 4 === 2) tone(146.83, 0.12, "sawtooth", 0.008, -20);
+        if (urgent) {
+          tone(233.08, 0.09, "square", 0.005, -35, 0.08);
+          if (step % 2 === 1) tone(246.94, 0.075, "sawtooth", 0.006, -22);
+        }
+      }
+
+      function startBossMusic(level, urgent, announce) {
+        stopBossMusic();
+        ensureAudio();
+        if (!audio) return;
+        bossMusicLevel = clamp(level, 1, 20);
+        bossMusicUrgent = !!urgent;
+        if (announce) playSound("boss");
+        bossMusicBeat();
+        const interval = Math.max(220, 390 - bossMusicLevel * 6 - (urgent ? 65 : 0));
+        bossMusicTimer = setInterval(bossMusicBeat, interval);
+      }
+
+      function syncBossMusic() {
+        if (state.muted || state.mode !== "playing") {
+          stopBossMusic();
+          return;
+        }
+        let boss = null;
+        for (const enemy of enemies) {
+          if (enemy.dead || !bossProfile(enemy).boss) continue;
+          if (!boss || enemy.maxHp > boss.maxHp) boss = enemy;
+        }
+        if (!boss) {
+          stopBossMusic();
+          return;
+        }
+        const level = clamp(boss.bossLevel || bossDifficultyLevel(state.wave, 1), 1, 20);
+        const urgent = boss.hp <= boss.maxHp * 0.5;
+        const phaseChanged = bossMusicTimer && bossMusicUrgent !== urgent;
+        bossMusicLevel = level;
+        if (!bossMusicTimer || phaseChanged) {
+          startBossMusic(level, urgent, !bossMusicTimer && (!ARENA.on || !ARENA.isHost));
         }
       }
 
@@ -4249,9 +4332,12 @@
       }
 
       function spawnBoss() {
+        state.bossSpawnCount += 1;
+        const bossLevel = bossDifficultyLevel(state.wave, state.bossSpawnCount);
         const radius = rand(64, 78);
         const design = BOSS_DESIGNS[Math.floor(Math.random() * BOSS_DESIGNS.length)];
-        const hp = Math.round((120 + state.wave * 12) * design.hpScale);
+        const hpScale = 1 + Math.min(1.4, (bossLevel - 1) * 0.14);
+        const hp = Math.round((118 + state.wave * 12) * design.hpScale * hpScale);
         enemies.push({
           id: (enemySeq += 1),
           x: state.width * 0.5,
@@ -4264,6 +4350,10 @@
           size: "boss",
           type: design.id,
           bossDesign: design,
+          bossLevel,
+          rewardScale: 1 + (bossLevel - 1) * 0.1,
+          swayAmp: 62 + bossLevel * 4,
+          swayRate: 0.62 + bossLevel * 0.018,
           angle: 0,
           spin: design.rotateSpeed,
           seed: rand(0, 100),
@@ -4271,9 +4361,9 @@
           flash: 0,
           dead: false
         });
-        showToast("警告：Boss 来袭");
-        addShockwave(state.width * 0.5, radius + 20, design.color, 260, 3);
-        playSound("warn");
+        showToast(`警告：Boss Lv.${bossLevel} · ${bossDifficultyName(bossLevel)} 来袭`);
+        addShockwave(state.width * 0.5, radius + 20, design.color, 260 + bossLevel * 8, 3 + bossLevel * 0.08);
+        playSound("boss");
       }
 
       function spawnShard(x, y, value = 1) {
@@ -4346,6 +4436,20 @@
       })();
 
       const bossDesignById = (id) => BOSS_DESIGNS.find((d) => d.id === id) || null;
+
+      function bossDifficultyLevel(wave, ordinal) {
+        const waveTier = Math.floor(Math.max(0, wave - 5) / 4);
+        const bossTier = Math.floor(Math.max(0, ordinal - 1) / 2);
+        return Math.min(20, 1 + waveTier + bossTier);
+      }
+
+      function bossDifficultyName(level) {
+        if (level <= 3) return "初级";
+        if (level <= 6) return "强化";
+        if (level <= 10) return "高危";
+        if (level <= 15) return "极限";
+        return "终焉";
+      }
 
       function bossProfile(enemy) {
         const base = ENEMY_TYPES[enemy.type];
@@ -4601,7 +4705,7 @@
         enemy.dead = true;
         const profile = bossProfile(enemy);
         const isBoss = !!profile.boss;
-        const value = isBoss ? profile.score : (enemy.size === "large" ? 260 : enemy.size === "medium" ? 110 : 40) + (enemy.type !== "grunt" ? 30 : 0);
+        const value = isBoss ? Math.round(profile.score * (enemy.rewardScale || 1)) : (enemy.size === "large" ? 260 : enemy.size === "medium" ? 110 : 40) + (enemy.type !== "grunt" ? 30 : 0);
         const credit = owner === null ? null : (owner || players[0]);
         if (credit) {
           credit.score += value;
@@ -4619,6 +4723,7 @@
         addFloater(enemy.x, enemy.y - enemy.radius * 0.55, `+${value}`);
         state.shake = Math.max(state.shake, isBoss ? 18 : enemy.size === "large" ? 7 : 2.5);
         if (isBoss) {
+          stopBossMusic();
           const killer = owner === null ? players[0] : (owner || players[0]);
           for (const other of enemies) {
             if (other === enemy || other.dead) continue;
@@ -4795,7 +4900,9 @@
           if (eProfile.boss) {
             if (enemy.y >= enemy.radius + 96) {
               enemy.vy = 0;
-              enemy.vx = Math.sin(state.time * 0.7 + enemy.seed) * 70;
+              const hpRatio = enemy.hp / Math.max(1, enemy.maxHp);
+              const phaseBoost = hpRatio <= 0.25 ? 1.42 : hpRatio <= 0.5 ? 1.2 : 1;
+              enemy.vx = Math.sin(state.time * (enemy.swayRate || 0.7) + enemy.seed) * (enemy.swayAmp || 70) * phaseBoost;
             }
           }
           enemy.x += enemy.vx * dt * slowFactor;
@@ -4810,18 +4917,27 @@
               enemy.y < state.height + enemy.radius;
             const profile = eProfile;
             const isBoss = !!profile.boss;
+            const bossLevel = isBoss ? clamp(enemy.bossLevel || bossDifficultyLevel(state.wave, 1), 1, 20) : 1;
             const phase2 = isBoss && enemy.hp < enemy.maxHp * 0.5;
-            const canShoot = state.wave >= 2 && onScreen && (profile.shoots || enemy.size === "large") && foeBullets.length < 22;
+            const phase3 = isBoss && bossLevel >= 6 && enemy.hp < enemy.maxHp * 0.25;
+            const phase = phase3 ? 3 : phase2 ? 2 : 1;
+            const canShoot = state.wave >= 2 && onScreen && (profile.shoots || enemy.size === "large") && foeBullets.length < 28;
             if (canShoot) {
-              enemy.fireAt = state.time + (isBoss ? rand(phase2 ? 0.8 : 1.5, phase2 ? 1.4 : 2.2) : enemy.size === "large" ? rand(2.2, 3.2) : rand(2.8, 4.2));
+              const fireScale = 1 + (bossLevel - 1) * 0.026 + (phase === 3 ? 0.18 : phase === 2 ? 0.08 : 0);
+              const bossCooldown = phase === 3 ? rand(0.68, 1.05) : phase === 2 ? rand(0.92, 1.38) : rand(1.48, 2.08);
+              enemy.fireAt = state.time + (isBoss ? bossCooldown / fireScale : enemy.size === "large" ? rand(2.2, 3.2) : rand(2.8, 4.2));
               const tgt = nearPlayer(enemy.x, enemy.y);
               const aim = tgt ? Math.atan2(tgt.y - enemy.y, tgt.x - enemy.x) : rand(0, TAU);
               const shotSpeed = 150 + Math.min(120, state.wave * 9);
-              const bossOffset = phase2 ? state.time * 1.6 : 0;
+              const bossOffset = phase3 ? state.time * 2.35 : phase2 ? state.time * 1.6 : 0;
               const spec = isBoss ? bossAttackSpec(profile.shootPattern) : { angles: [0], speed: 1, radius: 5, spin: 0 };
-              const angles = spec.angles;
+              let angles = spec.angles;
+              if (phase3 && angles.length <= 10) {
+                const shift = Math.PI / angles.length;
+                angles = angles.concat(angles.map((a) => a + shift));
+              }
               const firedAngles = phase2 ? angles.map((a) => a + bossOffset) : angles;
-              const bulletSpeed = shotSpeed * spec.speed;
+              const bulletSpeed = shotSpeed * spec.speed * (1 + (bossLevel - 1) * 0.028 + (phase === 3 ? 0.18 : phase === 2 ? 0.08 : 0));
               for (const spread of firedAngles) {
                 const shotAngle = aim + spread;
                 foeBullets.push({
@@ -4829,7 +4945,7 @@
                   y: enemy.y + Math.sin(shotAngle) * (enemy.radius + 6),
                   vx: Math.cos(shotAngle) * bulletSpeed,
                   vy: Math.sin(shotAngle) * bulletSpeed,
-                  radius: spec.radius,
+                  radius: spec.radius * (1 + (bossLevel - 1) * 0.009),
                   spin: spec.spin,
                   style: isBoss ? profile.shootPattern : "",
                   color: isBoss ? profile.color : "#ff6f61",
@@ -5139,13 +5255,15 @@
           state.nextWaveAt = Math.max(13, 22 - state.wave * 0.6);
           applyWaveProgress(state.wave);
           if (ARENA.on) ARENA.lastWaveReward = state.wave;
-          const bossAlive = enemies.some((e) => ENEMY_TYPES[e.type] && ENEMY_TYPES[e.type].boss);
+          const bossAlive = enemies.some((e) => !e.dead && bossProfile(e).boss);
+          let bossSpawned = false;
           if (state.wave >= 5 && state.wave >= state.nextBossWave && !bossAlive) {
             state.bossWave = state.wave;
             state.nextBossWave = state.wave + Math.floor(rand(4, 7));
             spawnBoss();
+            bossSpawned = true;
           }
-          showToast(`WAVE ${String(state.wave).padStart(2, "0")}`);
+          if (!bossSpawned) showToast(`WAVE ${String(state.wave).padStart(2, "0")}`);
           addShockwave(state.width * 0.5, state.height * 0.5, "#58e6d9", Math.max(state.width, state.height), 2);
           playSound("wave");
           updateHud();
@@ -5194,6 +5312,7 @@
         } else {
           state.dangerBeat = 0.4;
         }
+        syncBossMusic();
         updateHud();
       }
 
@@ -5801,7 +5920,7 @@
       }
 
       function drawEnemy(enemy) {
-        const profile = ENEMY_TYPES[enemy.type] || ENEMY_TYPES.grunt;
+        const profile = bossProfile(enemy);
         const color = enemy.flash > 0 ? "#ffffff" : profile.color;
         const isBoss = !!profile.boss;
         const r = enemy.radius;
@@ -6001,6 +6120,12 @@
           ctx.globalAlpha = 0.9;
           ctx.fill();
           ctx.globalAlpha = 1;
+        } else if (enemy.bossLevel) {
+          ctx.rotate(-enemy.angle);
+          ctx.font = "800 10px 'Segoe UI', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = hexToRgba(color, 0.9);
+          ctx.fillText(`BOSS LV ${String(enemy.bossLevel).padStart(2, "0")}`, 0, -r - 25);
         }
 
         if (enemy.hp < enemy.maxHp) {
@@ -6889,7 +7014,12 @@
         state.muted = !state.muted;
         updateSoundIcon();
         saveRecord();
-        if (!state.muted) playSound("shard");
+        if (state.muted) {
+          stopBossMusic();
+        } else {
+          playSound("shard");
+          syncBossMusic();
+        }
       });
 
       document.getElementById("lb-open-start").addEventListener("click", openBoard);
