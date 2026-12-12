@@ -2341,7 +2341,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v36";
+      const ARENA_BUILD = "v37";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -3623,6 +3623,8 @@
         pauseIcon.innerHTML = '<path d="M9 5v14M15 5v14"/>';
         pauseBtn.setAttribute("aria-label", "暂停游戏");
         state.last = performance.now();
+        stopBossMusic();
+        syncBackgroundMusic();
         draw();
       }
 
@@ -3673,6 +3675,9 @@
       let bossMusicStep = 0;
       let bossMusicLevel = 1;
       let bossMusicUrgent = false;
+      let backgroundMusicTimer = 0;
+      let backgroundMusicScene = "";
+      let backgroundMusicStep = 0;
       let toastTimer = 0;
       let toastQueue = [];
       let toastActive = false;
@@ -4330,6 +4335,7 @@
         }
         ensureAudio();
         playSound("start");
+        syncBackgroundMusic();
         state.last = performance.now();
         cancelAnimationFrame(state.frameId);
         state.frameId = requestAnimationFrame(loop);
@@ -4376,6 +4382,7 @@
         state.mode = "over";
         stopBossMusic();
         playSound("end");
+        syncBackgroundMusic();
         state.slowTimer = 0;
         waveEl.classList.remove("warn");
         skillHudEl.style.display = "none";
@@ -4496,6 +4503,7 @@
         if (shouldPause && state.mode === "playing") {
           state.mode = "paused";
           stopBossMusic();
+          stopBackgroundMusic();
           let leadScore = 0;
           for (const pl of players) leadScore = Math.max(leadScore, pl.score);
           pauseScoreEl.textContent = formatScore(leadScore);
@@ -4509,6 +4517,7 @@
           pauseBtn.setAttribute("aria-label", "暂停游戏");
           state.last = performance.now();
           syncBossMusic();
+          syncBackgroundMusic();
         }
       }
 
@@ -4706,6 +4715,68 @@
         if (!bossMusicTimer || phaseChanged) {
           startBossMusic(level, urgent, !bossMusicTimer && (!ARENA.on || !ARENA.isHost));
         }
+      }
+
+      function stopBackgroundMusic() {
+        if (backgroundMusicTimer) clearInterval(backgroundMusicTimer);
+        backgroundMusicTimer = 0;
+        backgroundMusicScene = "";
+        backgroundMusicStep = 0;
+      }
+
+      function backgroundMusicBeat() {
+        if (state.muted || !audio || state.mode === "paused") {
+          stopBackgroundMusic();
+          return;
+        }
+        const scene = backgroundMusicScene;
+        const step = backgroundMusicStep;
+        backgroundMusicStep += 1;
+        if (scene === "menu") {
+          const bassRoots = [82.41, 98, 110, 98];
+          const bass = bassRoots[Math.floor(step / 4) % bassRoots.length];
+          if (step % 4 === 0) tone(bass, 0.62, "sine", 0.0085, -2);
+          if (step % 2 === 0) {
+            const notes = [329.63, 392, 493.88, 392, 293.66, 369.99, 440, 369.99];
+            tone(notes[(step / 2) % notes.length], 0.34, "triangle", 0.0042, 0, 0.04);
+          }
+          if (step % 8 === 0) tone(bass * 4, 0.5, "sine", 0.0028, 8, 0.08);
+        } else if (scene === "battle") {
+          const bassNotes = [110, 110, 98, 82.41, 110, 123.47, 98, 82.41];
+          const arpNotes = [440, 523.25, 659.25, 523.25, 392, 493.88, 587.33, 493.88];
+          const bass = bassNotes[step % bassNotes.length];
+          if (step % 2 === 0) tone(bass, 0.16, "sawtooth", 0.0075, -6);
+          tone(arpNotes[step % arpNotes.length], 0.11, "triangle", 0.0034, 0, 0.018);
+          if (step % 4 === 0) tone(55, 0.1, "sine", 0.009, -10);
+          if (step % 8 === 4) tone(bass * 2, 0.09, "square", 0.0028, 12);
+        }
+      }
+
+      function startBackgroundMusic(scene) {
+        stopBackgroundMusic();
+        ensureAudio();
+        if (!audio || state.muted) return;
+        backgroundMusicScene = scene;
+        backgroundMusicBeat();
+        const interval = scene === "battle" ? 360 : 720;
+        backgroundMusicTimer = setInterval(backgroundMusicBeat, interval);
+      }
+
+      function syncBackgroundMusic() {
+        if (state.muted || !audio || state.mode === "paused") {
+          stopBackgroundMusic();
+          return;
+        }
+        if (state.mode === "playing" && bossOnField()) {
+          stopBackgroundMusic();
+          return;
+        }
+        const scene = state.mode === "playing" ? "battle" : state.mode === "menu" || state.mode === "over" ? "menu" : "";
+        if (!scene) {
+          stopBackgroundMusic();
+          return;
+        }
+        if (!backgroundMusicTimer || backgroundMusicScene !== scene) startBackgroundMusic(scene);
       }
 
       function updateSoundIcon() {
@@ -6247,6 +6318,7 @@
           state.dangerBeat = 0.4;
         }
         syncBossMusic();
+        syncBackgroundMusic();
         updateHud();
       }
 
@@ -8133,11 +8205,20 @@
         saveRecord();
         if (state.muted) {
           stopBossMusic();
+          stopBackgroundMusic();
         } else {
           playSound("shard");
           syncBossMusic();
+          syncBackgroundMusic();
         }
       });
+
+      document.addEventListener("pointerdown", () => {
+        if (!state.muted) {
+          ensureAudio();
+          syncBackgroundMusic();
+        }
+      }, { once: true, capture: true });
 
       document.getElementById("lb-open-start").addEventListener("click", openBoard);
       document.getElementById("lb-open-end").addEventListener("click", openBoard);
