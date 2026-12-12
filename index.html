@@ -81,7 +81,7 @@
       display: block;
       width: 100%;
       height: 100%;
-      cursor: crosshair;
+      cursor: default;
     }
 
     #game.arena-framed .hud {
@@ -2025,7 +2025,7 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v21";
+      const ARENA_BUILD = "v22";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -4009,10 +4009,8 @@
 
       function spawnBoss() {
         const radius = rand(64, 78);
-        const variants = ["boss", "cruiser", "annihilator"];
-        const type = variants[Math.floor(Math.random() * variants.length)];
-        const profile = ENEMY_TYPES[type];
-        const hp = Math.round((120 + state.wave * 12) * (profile.hpScale || 1));
+        const design = BOSS_DESIGNS[Math.floor(Math.random() * BOSS_DESIGNS.length)];
+        const hp = Math.round((120 + state.wave * 12) * design.hpScale);
         enemies.push({
           id: (enemySeq += 1),
           x: state.width * 0.5,
@@ -4023,16 +4021,17 @@
           hp,
           maxHp: hp,
           size: "boss",
-          type,
+          type: design.id,
+          bossDesign: design,
           angle: 0,
-          spin: 0.7,
+          spin: design.rotateSpeed,
           seed: rand(0, 100),
           fireAt: state.time + 1.6,
           flash: 0,
           dead: false
         });
         showToast("警告：Boss 来袭");
-        addShockwave(state.width * 0.5, radius + 20, profile.color, 260, 3);
+        addShockwave(state.width * 0.5, radius + 20, design.color, 260, 3);
         playSound("warn");
       }
 
@@ -4074,6 +4073,69 @@
         cruiser: { color: "#b78cff", fill: "rgba(48, 34, 66, 0.9)", points: 12, score: 4800, shards: 12, shoots: true, boss: true, hpScale: 1.15 },
         annihilator: { color: "#5ab9ff", fill: "rgba(24, 52, 80, 0.9)", points: 12, score: 5600, shards: 14, shoots: true, boss: true, hpScale: 1.3 }
       };
+
+      const BOSS_DESIGNS = (() => {
+        const designs = [];
+        const baseColors = ["#ff6f61", "#ff8c60", "#ffc857", "#7dedad", "#58e6d9", "#5ab9ff", "#b78cff", "#ff9ff3", "#ffd166", "#ff6b9d", "#a8e6cf", "#ffaaa5", "#d4a5ff", "#74c0fc", "#ffd43b"];
+        const shapes = ["star", "circle", "hexagon", "square", "triangle", "gear", "spiral", "diamond", "cross", "ring"];
+        const shootPatterns = ["spread5", "spread3", "ring8", "ring12", "aimed", "spiral2", "spread7", "burst"];
+        for (let i = 0; i < 50; i++) {
+          const c = baseColors[i % baseColors.length];
+          const c2 = baseColors[(i * 7) % baseColors.length];
+          const shape = shapes[i % shapes.length];
+          const sp = shootPatterns[i % shootPatterns.length];
+          const points = 5 + (i % 10);
+          const hpScale = 1 + (i % 5) * 0.15;
+          const score = 4000 + i * 80;
+          const shards = 10 + (i % 6);
+          designs.push({
+            id: "boss-" + i,
+            color: c,
+            fill: c2.replace(")", ", 0.9)").replace("rgb", "rgba"),
+            points,
+            score,
+            shards,
+            hpScale,
+            shape,
+            shootPattern: sp,
+            rotateSpeed: 0.5 + (i % 8) * 0.15
+          });
+        }
+        return designs;
+      })();
+
+      const bossDesignById = (id) => BOSS_DESIGNS.find((d) => d.id === id) || null;
+
+      function bossProfile(enemy) {
+        const base = ENEMY_TYPES[enemy.type];
+        if (base) return base;
+        const design = enemy.bossDesign || (enemy.type && String(enemy.type).startsWith("boss-") ? bossDesignById(enemy.type) : null);
+        if (design) {
+          return {
+            boss: true,
+            color: design.color,
+            fill: design.fill,
+            points: design.points,
+            score: design.score,
+            shards: design.shards,
+            shoots: true,
+            shape: design.shape,
+            shootPattern: design.shootPattern
+          };
+        }
+        return ENEMY_TYPES.grunt;
+      }
+
+      function bossShotAngles(pattern) {
+        if (pattern === "spread3") return [-0.22, 0, 0.22];
+        if (pattern === "ring8") return Array.from({ length: 8 }, (_, i) => (i / 8) * TAU);
+        if (pattern === "ring12") return Array.from({ length: 12 }, (_, i) => (i / 12) * TAU);
+        if (pattern === "spread7") return [-0.51, -0.34, -0.17, 0, 0.17, 0.34, 0.51];
+        if (pattern === "aimed") return [0];
+        if (pattern === "spiral2") return [0, Math.PI];
+        if (pattern === "burst") return Array.from({ length: 10 }, (_, i) => (i / 10) * TAU);
+        return [-0.34, -0.17, 0, 0.17, 0.34];
+      }
 
       function maybeDropPowerup(enemy) {
         if (powerups.length >= 4) return;
@@ -4296,7 +4358,7 @@
         }
 
         enemy.dead = true;
-        const profile = ENEMY_TYPES[enemy.type] || ENEMY_TYPES.grunt;
+        const profile = bossProfile(enemy);
         const isBoss = !!profile.boss;
         const value = isBoss ? profile.score : (enemy.size === "large" ? 260 : enemy.size === "medium" ? 110 : 40) + (enemy.type !== "grunt" ? 30 : 0);
         const credit = owner === null ? null : (owner || players[0]);
@@ -4480,7 +4542,7 @@
       function updateEnemies(dt) {
         const slowFactor = state.slowTimer > 0 ? 0.45 : 1;
         for (const enemy of enemies) {
-          const eProfile = ENEMY_TYPES[enemy.type] || ENEMY_TYPES.grunt;
+          const eProfile = bossProfile(enemy);
           if (eProfile.boss) {
             if (enemy.y >= enemy.radius + 96) {
               enemy.vy = 0;
@@ -4507,13 +4569,7 @@
               const aim = tgt ? Math.atan2(tgt.y - enemy.y, tgt.x - enemy.x) : rand(0, TAU);
               const shotSpeed = 150 + Math.min(120, state.wave * 9);
               const bossOffset = phase2 ? state.time * 1.6 : 0;
-              const angles = isBoss
-                ? enemy.type === "cruiser"
-                  ? [-0.22, 0, 0.22]
-                  : enemy.type === "annihilator"
-                    ? Array.from({ length: 8 }, (_, i) => (i / 8) * TAU)
-                    : [-0.34, -0.17, 0, 0.17, 0.34]
-                : [0];
+              const angles = isBoss ? bossShotAngles(profile.shootPattern) : [0];
               const firedAngles = phase2 ? angles.map((a) => a + bossOffset) : angles;
               for (const spread of firedAngles) {
                 const shotAngle = aim + spread;
@@ -4615,7 +4671,7 @@
             const rr = bullet.radius + enemy.radius * 0.86;
             if (distanceSq(bullet, enemy) < rr * rr) {
               let dmg = bullet.damage || 1;
-              const eProfile = ENEMY_TYPES[enemy.type] || ENEMY_TYPES.grunt;
+              const eProfile = bossProfile(enemy);
               if (eProfile.boss) {
                 const coreDist = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
                 if (coreDist < enemy.radius * 0.5) dmg *= 2;
@@ -5171,16 +5227,64 @@
         ctx.shadowColor = color;
         ctx.shadowBlur = enemy.flash > 0 ? 26 : isBoss ? 24 : 13;
 
-        if (enemy.type === "boss") {
+        if (isBoss) {
           ctx.beginPath();
-          const spikes = 10;
-          for (let i = 0; i < spikes * 2; i += 1) {
-            const a = (i / (spikes * 2)) * TAU;
-            const rr = r * (i % 2 ? 1 : 0.7);
-            const x = Math.cos(a) * rr;
-            const y = Math.sin(a) * rr;
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
+          if (profile.shape === "circle") {
+            ctx.arc(0, 0, r, 0, TAU);
+          } else if (profile.shape === "hexagon") {
+            for (let i = 0; i < 6; i += 1) {
+              const a = (i / 6) * TAU;
+              const x = Math.cos(a) * r;
+              const y = Math.sin(a) * r;
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+          } else if (profile.shape === "square") {
+            ctx.rect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6);
+          } else if (profile.shape === "triangle") {
+            ctx.moveTo(0, -r);
+            ctx.lineTo(r * 0.88, r * 0.62);
+            ctx.lineTo(-r * 0.88, r * 0.62);
+          } else if (profile.shape === "diamond") {
+            ctx.moveTo(0, -r);
+            ctx.lineTo(r * 0.72, 0);
+            ctx.lineTo(0, r);
+            ctx.lineTo(-r * 0.72, 0);
+          } else if (profile.shape === "cross") {
+            const t = r * 0.34;
+            ctx.moveTo(-t, -r); ctx.lineTo(t, -r); ctx.lineTo(t, -t);
+            ctx.lineTo(r, -t); ctx.lineTo(r, t); ctx.lineTo(t, t);
+            ctx.lineTo(t, r); ctx.lineTo(-t, r); ctx.lineTo(-t, t);
+            ctx.lineTo(-r, t); ctx.lineTo(-r, -t); ctx.lineTo(-t, -t);
+          } else if (profile.shape === "ring") {
+            ctx.arc(0, 0, r, 0, TAU);
+            ctx.moveTo(r * 0.5, 0);
+            ctx.arc(0, 0, r * 0.5, 0, TAU);
+          } else if (profile.shape === "gear") {
+            const teeth = 12;
+            for (let i = 0; i < teeth * 2; i += 1) {
+              const a = (i / (teeth * 2)) * TAU;
+              const rr = i % 2 ? r : r * 0.74;
+              const x = Math.cos(a) * rr;
+              const y = Math.sin(a) * rr;
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+          } else if (profile.shape === "spiral") {
+            for (let i = 0; i <= 40; i += 1) {
+              const a = (i / 40) * TAU * 3;
+              const rr = (i / 40) * r;
+              const x = Math.cos(a) * rr;
+              const y = Math.sin(a) * rr;
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+          } else {
+            const spikes = 10;
+            for (let i = 0; i < spikes * 2; i += 1) {
+              const a = (i / (spikes * 2)) * TAU;
+              const rr = r * (i % 2 ? 1 : 0.7);
+              const x = Math.cos(a) * rr;
+              const y = Math.sin(a) * rr;
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
           }
           ctx.closePath();
           ctx.fillStyle = profile.fill;
