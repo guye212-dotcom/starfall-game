@@ -1571,6 +1571,7 @@
         rxAt: 0,
         up: false,
         upAt: 0,
+        prevCount: 1,
         ranked() {
           return [...this.peers.values()].sort((a, b) => (b.sc || 0) - (a.sc || 0) || a.id.localeCompare(b.id));
         }
@@ -2097,6 +2098,8 @@
         }
         arenaCodeEl.value = raw;
         ARENA.code = raw;
+        if (state.playerCount > 1) ARENA.prevCount = state.playerCount;
+        selectMode(1, false);
         ARENA.on = true;
         ARENA.peers.clear();
         ARENA.colorSeq = 0;
@@ -2138,6 +2141,10 @@
         }
         arenaScreen.classList.add("hidden");
         setArenaStatus("输入相同房间码即可相遇", false);
+        if (ARENA.prevCount > 1) {
+          selectMode(ARENA.prevCount, false);
+          ARENA.prevCount = 1;
+        }
         if (state.mode === "over") endScreen.classList.remove("hidden");
         else if (state.mode === "menu") startScreen.classList.remove("hidden");
         updateHud();
@@ -2455,6 +2462,7 @@
       }
 
       function startGame() {
+        if (ARENA.on && state.playerCount !== 1) selectMode(1, false);
         resetGame();
         state.mode = "playing";
         startScreen.classList.add("hidden");
@@ -4035,10 +4043,11 @@
         saveBoard();
       });
 
-      function selectMode(n) {
+      function selectMode(n, remember = true) {
         if (ARENA.on && n > 1) leaveArena();
         state.playerCount = clamp(Math.floor(n) || 1, 1, 6);
         modeBtns.forEach((btn) => btn.classList.toggle("on", Number(btn.dataset.mode) === state.playerCount));
+        if (!remember) return;
         try {
           localStorage.setItem(MP_COUNT_KEY, String(state.playerCount));
         } catch {
