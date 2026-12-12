@@ -1541,9 +1541,9 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v7";
-      const ARENA_STATE_MS = 130;
-      const ARENA_WORLD_MS = 110;
+      const ARENA_BUILD = "v8";
+      const ARENA_STATE_MS = 75;
+      const ARENA_WORLD_MS = 90;
       const ARENA_REMOTE_TTL = 6000;
 
       const ARENA = {
@@ -1552,6 +1552,7 @@
         myId: Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 5),
         peers: new Map(),
         remote: new Map(),
+        remoteBullets: new Map(),
         sock: null,
         joined: false,
         joinRef: "1",
@@ -1590,6 +1591,22 @@
         return board.nickname.trim() || "飞行员";
       }
 
+      function arenaLocalBulletPayload() {
+        if (state.mode !== "playing") return [];
+        return bullets
+          .filter((b) => b.life > 0 && b.owner === 0)
+          .slice(-18)
+          .map((b) => [
+            b.bid,
+            Math.round(b.x),
+            Math.round(b.y),
+            Math.round(b.vx),
+            Math.round(b.vy),
+            b.boosted ? 1 : 0,
+            Math.round(b.life * 100) / 100
+          ]);
+      }
+
       function arenaMe() {
         const pl = players[0];
         const ph =
@@ -1606,7 +1623,9 @@
           ph,
           x: pl ? Math.round(pl.x) : 0,
           y: pl ? Math.round(pl.y) : 0,
-          cl: arenaColor(ARENA.myId)
+          cl: arenaColor(ARENA.myId),
+          at: Date.now(),
+          bl: arenaLocalBulletPayload()
         };
       }
 
@@ -1756,30 +1775,98 @@
         if (pids.size || snap.pw) powerups = powerups.filter((p) => p.taken || pids.has(p.id));
       }
 
+      function arenaDropPeer(id) {
+        ARENA.peers.delete(id);
+        ARENA.remote.delete(id);
+        const prefix = id + ":";
+        for (const key of ARENA.remoteBullets.keys()) {
+          if (key.startsWith(prefix)) ARENA.remoteBullets.delete(key);
+        }
+      }
+
       function arenaTouch(id, nm, data) {
         if (!id || id === ARENA.myId) return;
         let rec = ARENA.peers.get(id);
         const isNew = !rec;
         if (!rec) {
-          rec = { id, sc: 0, wv: 1, al: 1, sh: 3, ph: "ready", x: 0, y: 0, seen: 0, color: arenaColor(id) };
+          rec = {
+            id,
+            sc: 0,
+            wv: 1,
+            al: 1,
+            sh: 3,
+            ph: "ready",
+            x: 0,
+            y: 0,
+            rx: null,
+            ry: null,
+            vx: 0,
+            vy: 0,
+            posAt: 0,
+            smoothAt: 0,
+            seen: 0,
+            color: arenaColor(id)
+          };
           ARENA.peers.set(id, rec);
           ARENA.dirtyList = true;
         }
-        rec.seen = Date.now();
+        const now = Date.now();
+        const priorSeen = rec.seen;
         if (nm) rec.nm = String(nm).slice(0, 12);
-        for (const key of ["sc", "wv", "al", "sh", "ph", "x", "y", "cl"]) {
+        for (const key of ["sc", "wv", "al", "sh"]) {
           if (data && data[key] !== undefined && data[key] !== null && Number.isFinite(Number(data[key])) && key !== "ph" && key !== "cl") {
             rec[key] = Number(data[key]);
           }
         }
         if (data && data.ph) rec.ph = String(data.ph);
         if (data && data.cl) rec.color = String(data.cl);
-        if (data && Number.isFinite(Number(data.x))) rec.x = Number(data.x);
-        if (data && Number.isFinite(Number(data.y))) rec.y = Number(data.y);
         if (data && data.al !== undefined) rec.al = Number(data.al);
         if (data && data.sh !== undefined) rec.sh = Number(data.sh);
-        if (Math.abs((rec.x || 0)) > 4 || Math.abs((rec.y || 0)) > 4) ARENA.remote.set(id, rec);
-        else ARENA.remote.set(id, rec);
+        if (data && (Number.isFinite(Number(data.x)) || Number.isFinite(Number(data.y)))) {
+          const nx = Number.isFinite(Number(data.x)) ? Number(data.x) : rec.x;
+          const ny = Number.isFinite(Number(data.y)) ? Number(data.y) : rec.y;
+          const elapsed = priorSeen ? (now - priorSeen) / 1000 : 0;
+          if (elapsed > 0.015 && elapsed < 0.6) {
+            rec.vx = clamp((nx - rec.x) / elapsed, -900, 900);
+            rec.vy = clamp((ny - rec.y) / elapsed, -900, 900);
+          }
+          rec.x = nx;
+          rec.y = ny;
+          rec.posAt = now;
+          if (!Number.isFinite(rec.rx) || !Number.isFinite(rec.ry)) {
+            rec.rx = nx;
+            rec.ry = ny;
+          }
+        }
+        if (data && Array.isArray(data.bl)) {
+          const prefix = id + ":";
+          for (const key of ARENA.remoteBullets.keys()) {
+            if (key.startsWith(prefix)) ARENA.remoteBullets.delete(key);
+          }
+          for (const row of data.bl.slice(0, 18)) {
+            if (!Array.isArray(row) || row.length < 5) continue;
+            const x = Number(row[1]);
+            const y = Number(row[2]);
+            const vx = Number(row[3]);
+            const vy = Number(row[4]);
+            if (![x, y, vx, vy].every(Number.isFinite)) continue;
+            const bid = String(row[0]);
+            ARENA.remoteBullets.set(prefix + bid, {
+              owner: id,
+              bid,
+              x,
+              y,
+              vx,
+              vy,
+              boosted: Boolean(Number(row[5])),
+              life: clamp(Number(row[6]) || 1.15, 0, 2),
+              at: now,
+              color: rec.color
+            });
+          }
+        }
+        rec.seen = now;
+        ARENA.remote.set(id, rec);
         if (isNew) arenaEmit("here", { id: ARENA.myId, nm: arenaName() });
         ARENA.dirtyList = true;
       }
@@ -1843,8 +1930,7 @@
         }
         if (event === "bye") {
           if (data.id) {
-            ARENA.peers.delete(data.id);
-            ARENA.remote.delete(data.id);
+            arenaDropPeer(data.id);
             ARENA.dirtyList = true;
             arenaRefreshHost();
           }
@@ -1959,6 +2045,7 @@
         ARENA.snap = null;
         ARENA.hits.clear();
         ARENA.picks.clear();
+        ARENA.remoteBullets.clear();
         arenaConnect();
       }
 
@@ -2069,8 +2156,7 @@
         let expired = false;
         for (const [id, p] of ARENA.peers) {
           if (now - p.seen > ARENA_REMOTE_TTL) {
-            ARENA.peers.delete(id);
-            ARENA.remote.delete(id);
+            arenaDropPeer(id);
             expired = true;
           }
         }
@@ -2133,6 +2219,7 @@
         ARENA.on = true;
         ARENA.peers.clear();
         ARENA.remote.clear();
+        ARENA.remoteBullets.clear();
         ARENA.snap = null;
         ARENA.startMs = 0;
         ARENA.dirtyList = true;
@@ -2145,7 +2232,7 @@
         arenaGoBtn.disabled = true;
         arenaStartNet();
         renderArenaList();
-        if (!ARENA.timer) ARENA.timer = setInterval(arenaTick, 120);
+        if (!ARENA.timer) ARENA.timer = setInterval(arenaTick, 50);
       }
 
       function leaveArena() {
@@ -2156,6 +2243,7 @@
         ARENA.startMs = 0;
         ARENA.peers.clear();
         ARENA.remote.clear();
+        ARENA.remoteBullets.clear();
         ARENA.snap = null;
         if (ARENA.timer) {
           clearInterval(ARENA.timer);
@@ -2222,6 +2310,7 @@
       let foeBullets = [];
       let enemySeq = 0;
       let powerSeq = 0;
+      let bulletSeq = 0;
       let audio = null;
       let toastTimer = 0;
 
@@ -2443,6 +2532,7 @@
         enemies = [];
         bullets = [];
         foeBullets = [];
+        if (ARENA.on) ARENA.remoteBullets.clear();
         shards = [];
         particles = [];
         shockwaves = [];
@@ -2929,6 +3019,7 @@
         for (const offset of spread) {
           const angle = baseAngle + offset;
           bullets.push({
+            bid: (bulletSeq += 1),
             x: pl.x + Math.cos(angle) * 18,
             y: pl.y + Math.sin(angle) * 18,
             vx: Math.cos(angle) * 620,
@@ -3838,9 +3929,29 @@
         return `rgba(${r}, ${g}, ${b}, ${alpha})`;
       }
 
+      function arenaSmoothPeers(now) {
+        for (const r of ARENA.peers.values()) {
+          if (!Number.isFinite(Number(r.x)) || !Number.isFinite(Number(r.y))) continue;
+          if (!Number.isFinite(r.rx) || !Number.isFinite(r.ry)) {
+            r.rx = Number(r.x);
+            r.ry = Number(r.y);
+            r.smoothAt = now;
+            continue;
+          }
+          const elapsed = r.smoothAt ? clamp((now - r.smoothAt) / 1000, 0.001, 0.06) : 0.016;
+          r.smoothAt = now;
+          const ahead = clamp((now - (r.posAt || now)) / 1000, 0, 0.14);
+          const targetX = Number(r.x) + (r.vx || 0) * ahead;
+          const targetY = Number(r.y) + (r.vy || 0) * ahead;
+          const k = 1 - Math.exp(-elapsed * 16);
+          r.rx += (targetX - r.rx) * k;
+          r.ry += (targetY - r.ry) * k;
+        }
+      }
+
       function drawRemoteShip(r) {
-        const x = Number(r.x) || 0;
-        const y = Number(r.y) || 0;
+        const x = Number.isFinite(r.rx) ? r.rx : Number(r.x) || 0;
+        const y = Number.isFinite(r.ry) ? r.ry : Number(r.y) || 0;
         if (!x && !y) return;
         const tint = r.color || "#58e6d9";
         ctx.save();
@@ -3870,16 +3981,50 @@
         ctx.restore();
       }
 
+      function drawRemoteBullet(bullet, now) {
+        const age = Math.min(0.24, Math.max(0, (now - bullet.at) / 1000));
+        const x = bullet.x + bullet.vx * age;
+        const y = bullet.y + bullet.vy * age;
+        const tint = bullet.color || "#58e6d9";
+        const tail = 0.026;
+        ctx.save();
+        ctx.strokeStyle = hexToRgba(tint, 0.36);
+        ctx.lineWidth = bullet.boosted ? 3 : 2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x - bullet.vx * tail, y - bullet.vy * tail);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y, bullet.boosted ? 4.2 : 3, 0, TAU);
+        ctx.fillStyle = tint;
+        ctx.shadowColor = tint;
+        ctx.shadowBlur = bullet.boosted ? 15 : 10;
+        ctx.fill();
+        ctx.restore();
+      }
+
       function draw() {
         drawBackground();
         ctx.save();
         const shakeX = state.shake > 0.1 ? rand(-state.shake, state.shake) : 0;
         const shakeY = state.shake > 0.1 ? rand(-state.shake, state.shake) : 0;
         ctx.translate(shakeX, shakeY);
+        const arenaNow = Date.now();
+        arenaSmoothPeers(arenaNow);
 
         for (const shard of shards) drawShard(shard);
         for (const p of powerups) drawPowerup(p);
         for (const bullet of bullets) drawBullet(bullet);
+        if (ARENA.on && ARENA.joined) {
+          for (const [key, bullet] of ARENA.remoteBullets) {
+            if ((arenaNow - bullet.at) / 1000 > bullet.life + 0.2) {
+              ARENA.remoteBullets.delete(key);
+              continue;
+            }
+            drawRemoteBullet(bullet, arenaNow);
+          }
+        }
         for (const shot of foeBullets) drawFoeBullet(shot);
         for (const enemy of enemies) drawEnemy(enemy);
         for (const pl of players) drawShip(pl);
