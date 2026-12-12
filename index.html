@@ -2341,7 +2341,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v35";
+      const ARENA_BUILD = "v36";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -5241,6 +5241,14 @@
         return compactBattlefield() ? 20 : 28;
       }
 
+      function bossOnField() {
+        return enemies.some((enemy) => !enemy.dead && bossProfile(enemy).boss);
+      }
+
+      function minionBulletCapDuringBoss() {
+        return compactBattlefield() ? 7 : 10;
+      }
+
       function limitShotAngles(angles, max) {
         if (!Array.isArray(angles) || angles.length <= max) return angles;
         return Array.from({ length: max }, (_, i) => angles[Math.floor((i / max) * angles.length)]);
@@ -5766,6 +5774,7 @@
 
       function updateEnemies(dt) {
         const slowFactor = (state.slowTimer > 0 ? 0.45 : 1) * (state.frostTimer > 0 ? 0.62 : 1);
+        const bossActive = bossOnField();
         for (const enemy of enemies) {
           const eProfile = bossProfile(enemy);
           if (eProfile.boss) {
@@ -5792,11 +5801,13 @@
             const phase2 = isBoss && enemy.hp < enemy.maxHp * 0.5;
             const phase3 = isBoss && bossLevel >= 6 && enemy.hp < enemy.maxHp * 0.25;
             const phase = phase3 ? 3 : phase2 ? 2 : 1;
-            const canShoot = state.wave >= 2 && onScreen && (profile.shoots || enemy.size === "large") && foeBullets.length < foeBulletCap();
+            const shotCap = isBoss ? foeBulletCap() : bossActive ? minionBulletCapDuringBoss() : foeBulletCap();
+            const canShoot = state.wave >= 2 && onScreen && (profile.shoots || enemy.size === "large") && foeBullets.length < shotCap;
             if (canShoot) {
               const fireScale = 1 + (bossLevel - 1) * 0.026 + (phase === 3 ? 0.18 : phase === 2 ? 0.08 : 0);
               const bossCooldown = phase === 3 ? rand(0.68, 1.05) : phase === 2 ? rand(0.92, 1.38) : rand(1.48, 2.08);
-              const regularCooldown = enemy.size === "large" ? rand(2.55, 3.65) : rand(3.2, 4.8);
+              const regularCooldownBase = enemy.size === "large" ? rand(2.55, 3.65) : rand(3.2, 4.8);
+              const regularCooldown = regularCooldownBase * (bossActive ? 1.85 : 1);
               enemy.fireAt = state.time + (isBoss ? bossCooldown / fireScale : regularCooldown);
               const tgt = nearPlayer(enemy.x, enemy.y);
               const aim = tgt ? Math.atan2(tgt.y - enemy.y, tgt.x - enemy.x) : rand(0, TAU);
@@ -5810,7 +5821,7 @@
               }
               angles = limitShotAngles(angles, isBoss ? 16 : 1);
               const firedAngles = phase2 ? angles.map((a) => a + bossOffset) : angles;
-              const availableShots = Math.max(0, foeBulletCap() - foeBullets.length);
+              const availableShots = Math.max(0, shotCap - foeBullets.length);
               const volley = firedAngles.slice(0, availableShots);
               const bulletSpeed = shotSpeed * spec.speed * (1 + (bossLevel - 1) * 0.028 + (phase === 3 ? 0.18 : phase === 2 ? 0.08 : 0));
               for (const spread of volley) {
@@ -5833,6 +5844,8 @@
               playSound("foeshoot");
             } else if (!onScreen) {
               enemy.fireAt = state.time + 0.6;
+            } else if (foeBullets.length >= shotCap) {
+              enemy.fireAt = state.time + (isBoss ? 0.12 : bossActive ? rand(0.75, 1.25) : rand(0.3, 0.55));
             }
           }
           const padding = enemy.radius + 110;
@@ -6146,7 +6159,7 @@
           const fighters = combatantCount();
           const difficulty = activeDifficulty(fighters);
           const waveExtra = state.wave >= 6 && Math.random() > 0.76 ? 1 : 0;
-          const bossActive = enemies.some((enemy) => !enemy.dead && bossProfile(enemy).boss);
+          const bossActive = bossOnField();
           const spawnScale = difficulty.spawnScale * (bossActive ? 0.72 : 1);
           const baseCount = Math.max(1, Math.floor(spawnScale));
           const partialCount = spawnScale - baseCount;
