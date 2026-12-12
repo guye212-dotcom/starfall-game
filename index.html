@@ -2205,6 +2205,15 @@
       };
       SKINS.forEach((skin) => Object.assign(skin, SKIN_EXTRAS[skin.id] || {}));
       const MODE_NAMES = { 1: "单人", 2: "双人", 3: "三人", 4: "四人", 5: "五人", 6: "六人", 7: "擂台" };
+      const ACTIVE_DIFFICULTY = [
+        null,
+        { spawnScale: 1, bossHpScale: 1 },
+        { spawnScale: 1.6, bossHpScale: 1.6 },
+        { spawnScale: 2.1, bossHpScale: 2.1 },
+        { spawnScale: 2.6, bossHpScale: 2.6 },
+        { spawnScale: 2.9, bossHpScale: 2.9 },
+        { spawnScale: 3.2, bossHpScale: 3.2 }
+      ];
       let players = [];
       const pointerOwners = new Map();
       let mpRowEls = [];
@@ -2332,7 +2341,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v33";
+      const ARENA_BUILD = "v34";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -4757,7 +4766,8 @@
         const radius = rand(64, 78);
         const design = BOSS_DESIGNS[Math.floor(Math.random() * BOSS_DESIGNS.length)];
         const hpScale = 1 + Math.min(1.4, (bossLevel - 1) * 0.14);
-        const hp = Math.round((118 + state.wave * 12) * design.hpScale * hpScale);
+        const difficulty = activeDifficulty();
+        const hp = Math.round((118 + state.wave * 12) * design.hpScale * hpScale * difficulty.bossHpScale);
         enemies.push({
           id: (enemySeq += 1),
           x: state.width * 0.5,
@@ -5203,6 +5213,24 @@
           }
         }
         return Math.max(1, count);
+      }
+
+      function activeDifficulty(count = combatantCount()) {
+        return ACTIVE_DIFFICULTY[clamp(Math.floor(count), 1, 6)] || ACTIVE_DIFFICULTY[1];
+      }
+
+      function compactBattlefield() {
+        return Math.min(state.width, state.viewWidth) <= 720 ||
+          Math.min(state.height, state.viewHeight) < 600;
+      }
+
+      function foeBulletCap() {
+        return compactBattlefield() ? 20 : 28;
+      }
+
+      function limitShotAngles(angles, max) {
+        if (!Array.isArray(angles) || angles.length <= max) return angles;
+        return Array.from({ length: max }, (_, i) => angles[Math.floor((i / max) * angles.length)]);
       }
 
       function nearestEnemy(pl) {
@@ -5751,11 +5779,12 @@
             const phase2 = isBoss && enemy.hp < enemy.maxHp * 0.5;
             const phase3 = isBoss && bossLevel >= 6 && enemy.hp < enemy.maxHp * 0.25;
             const phase = phase3 ? 3 : phase2 ? 2 : 1;
-            const canShoot = state.wave >= 2 && onScreen && (profile.shoots || enemy.size === "large") && foeBullets.length < 28;
+            const canShoot = state.wave >= 2 && onScreen && (profile.shoots || enemy.size === "large") && foeBullets.length < foeBulletCap();
             if (canShoot) {
               const fireScale = 1 + (bossLevel - 1) * 0.026 + (phase === 3 ? 0.18 : phase === 2 ? 0.08 : 0);
               const bossCooldown = phase === 3 ? rand(0.68, 1.05) : phase === 2 ? rand(0.92, 1.38) : rand(1.48, 2.08);
-              enemy.fireAt = state.time + (isBoss ? bossCooldown / fireScale : enemy.size === "large" ? rand(2.2, 3.2) : rand(2.8, 4.2));
+              const regularCooldown = enemy.size === "large" ? rand(2.55, 3.65) : rand(3.2, 4.8);
+              enemy.fireAt = state.time + (isBoss ? bossCooldown / fireScale : regularCooldown);
               const tgt = nearPlayer(enemy.x, enemy.y);
               const aim = tgt ? Math.atan2(tgt.y - enemy.y, tgt.x - enemy.x) : rand(0, TAU);
               const shotSpeed = 150 + Math.min(120, state.wave * 9);
@@ -5766,9 +5795,12 @@
                 const shift = Math.PI / angles.length;
                 angles = angles.concat(angles.map((a) => a + shift));
               }
+              angles = limitShotAngles(angles, isBoss ? 16 : 1);
               const firedAngles = phase2 ? angles.map((a) => a + bossOffset) : angles;
+              const availableShots = Math.max(0, foeBulletCap() - foeBullets.length);
+              const volley = firedAngles.slice(0, availableShots);
               const bulletSpeed = shotSpeed * spec.speed * (1 + (bossLevel - 1) * 0.028 + (phase === 3 ? 0.18 : phase === 2 ? 0.08 : 0));
-              for (const spread of firedAngles) {
+              for (const spread of volley) {
                 const shotAngle = aim + spread;
                 foeBullets.push({
                   bid: (foeBulletSeq += 1),
@@ -6099,12 +6131,15 @@
 
         if (state.spawnTimer <= 0) {
           const fighters = combatantCount();
+          const difficulty = activeDifficulty(fighters);
           const waveExtra = state.wave >= 6 && Math.random() > 0.76 ? 1 : 0;
-          const baseCount = Math.min(3, 1 + Math.floor(fighters / 2));
-          const count = baseCount + waveExtra;
+          const bossActive = enemies.some((enemy) => !enemy.dead && bossProfile(enemy).boss);
+          const spawnScale = difficulty.spawnScale * (bossActive ? 0.72 : 1);
+          const baseCount = Math.max(1, Math.floor(spawnScale));
+          const partialCount = spawnScale - baseCount;
+          const count = baseCount + (Math.random() < partialCount ? 1 : 0) + waveExtra;
           for (let i = 0; i < count; i += 1) spawnEnemy();
-          const pressure = Math.max(0.7, 1 - (fighters - 1) * 0.06);
-          const interval = Math.max(0.28, (1.16 - state.wave * 0.07) * pressure);
+          const interval = Math.max(0.3, 1.16 - state.wave * 0.07);
           state.spawnTimer = interval * rand(0.82, 1.16);
         }
 
