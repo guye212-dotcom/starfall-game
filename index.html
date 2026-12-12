@@ -1605,7 +1605,7 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v11";
+      const ARENA_BUILD = "v12";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -3129,9 +3129,9 @@
         pauseScreen.classList.add("hidden");
         leaderboardScreen.classList.add("hidden");
         arenaScreen.classList.add("hidden");
-        const multi = state.playerCount > 1 || ARENA.on;
-        bottomEl.style.display = multi ? "none" : "";
-        mpBoardEl.style.display = multi ? "flex" : "none";
+        const localMulti = state.playerCount > 1;
+        bottomEl.style.display = localMulti ? "none" : "";
+        mpBoardEl.style.display = localMulti || ARENA.on ? "flex" : "none";
         if (ARENA.on) {
           ARENA.hudDirty = true;
           renderArenaHud();
