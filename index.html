@@ -84,6 +84,68 @@
       cursor: crosshair;
     }
 
+    #game.arena-framed .hud {
+      inset: auto;
+      top: 50%;
+      left: 50%;
+      width: var(--arena-frame-w, 100%);
+      height: var(--arena-frame-h, 100%);
+      transform: translate(-50%, -50%);
+    }
+
+    #game.arena-narrow .hud {
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    #game.arena-narrow .brand-mark {
+      width: 32px;
+      height: 32px;
+    }
+
+    #game.arena-narrow .brand-name {
+      font-size: 18px;
+    }
+
+    #game.arena-narrow .brand-sub,
+    #game.arena-narrow .metric:nth-child(2) {
+      display: none;
+    }
+
+    #game.arena-narrow .metrics {
+      position: absolute;
+      top: 58px;
+      left: max(14px, env(safe-area-inset-left));
+      transform: none;
+    }
+
+    #game.arena-narrow .metric {
+      min-width: 74px;
+      padding: 8px 9px;
+    }
+
+    #game.arena-narrow .metric-value {
+      font-size: 16px;
+    }
+
+    #game.arena-narrow .icon-btn {
+      width: 38px;
+      height: 38px;
+    }
+
+    #game.arena-narrow .shield-panel {
+      min-width: 118px;
+    }
+
+    #game.arena-narrow .shield-pip {
+      width: 25px;
+    }
+
+    #game.arena-narrow .pulse-btn {
+      width: 66px;
+      height: 66px;
+    }
+
     .hud {
       position: absolute;
       inset: 0;
@@ -1463,6 +1525,8 @@
         warnedFor: 0,
         playerCount: 1,
         dpr: 1,
+        viewWidth: innerWidth,
+        viewHeight: innerHeight,
         width: innerWidth,
         height: innerHeight,
         frameId: 0
@@ -1541,9 +1605,9 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v8";
-      const ARENA_STATE_MS = 75;
-      const ARENA_WORLD_MS = 90;
+      const ARENA_BUILD = "v9";
+      const ARENA_STATE_MS = 60;
+      const ARENA_WORLD_MS = 75;
       const ARENA_REMOTE_TTL = 6000;
 
       const ARENA = {
@@ -1572,6 +1636,8 @@
         hudDirty: true,
         hits: new Map(),
         picks: new Set(),
+        roundSize: null,
+        frame: { scale: 1, offsetX: 0, offsetY: 0 },
         ranked() {
           return [...this.peers.values()].sort((a, b) => (b.sc || 0) - (a.sc || 0) || String(a.id).localeCompare(String(b.id)));
         }
@@ -1589,6 +1655,56 @@
 
       function arenaName() {
         return board.nickname.trim() || "飞行员";
+      }
+
+      function arenaViewportSize() {
+        return {
+          w: Math.round(clamp(Number(state.viewWidth) || innerWidth || 360, 240, 2560)),
+          h: Math.round(clamp(Number(state.viewHeight) || innerHeight || 640, 240, 1800))
+        };
+      }
+
+      function arenaSharedSize() {
+        const mine = arenaViewportSize();
+        let w = mine.w;
+        let h = mine.h;
+        for (const p of ARENA.peers.values()) {
+          if (Number.isFinite(Number(p.vw)) && Number(p.vw) > 0) w = Math.min(w, Number(p.vw));
+          if (Number.isFinite(Number(p.vh)) && Number(p.vh) > 0) h = Math.min(h, Number(p.vh));
+        }
+        return {
+          w: Math.round(clamp(w, 240, 2560)),
+          h: Math.round(clamp(h, 240, 1800))
+        };
+      }
+
+      function arenaUpdateFrame() {
+        const viewW = Math.max(1, Number(state.viewWidth) || innerWidth || 1);
+        const viewH = Math.max(1, Number(state.viewHeight) || innerHeight || 1);
+        const worldW = Math.max(1, Number(state.width) || viewW);
+        const worldH = Math.max(1, Number(state.height) || viewH);
+        const active = ARENA.on && ARENA.roundSize;
+        const scale = active ? Math.min(1, viewW / worldW, viewH / worldH) : 1;
+        const offsetX = (viewW - worldW * scale) * 0.5;
+        const offsetY = (viewH - worldH * scale) * 0.5;
+        ARENA.frame = { scale, offsetX, offsetY };
+        const framed = Boolean(active && (scale < 0.999 || offsetX > 0.5 || offsetY > 0.5));
+        gameEl.classList.toggle("arena-framed", framed);
+        gameEl.classList.toggle("arena-narrow", Boolean(ARENA.on && state.width <= 720));
+        gameEl.style.setProperty("--arena-frame-w", `${Math.round(worldW * scale)}px`);
+        gameEl.style.setProperty("--arena-frame-h", `${Math.round(worldH * scale)}px`);
+      }
+
+      function arenaApplyRoundSize(size) {
+        const next = size && Number(size.w) > 0 && Number(size.h) > 0 ? size : arenaSharedSize();
+        ARENA.roundSize = {
+          w: Math.round(clamp(Number(next.w), 240, 2560)),
+          h: Math.round(clamp(Number(next.h), 240, 1800))
+        };
+        state.width = ARENA.roundSize.w;
+        state.height = ARENA.roundSize.h;
+        arenaUpdateFrame();
+        makeStarfield();
       }
 
       function arenaLocalBulletPayload() {
@@ -1624,6 +1740,8 @@
           x: pl ? Math.round(pl.x) : 0,
           y: pl ? Math.round(pl.y) : 0,
           cl: arenaColor(ARENA.myId),
+          vw: arenaViewportSize().w,
+          vh: arenaViewportSize().h,
           at: Date.now(),
           bl: arenaLocalBulletPayload()
         };
@@ -1802,6 +1920,8 @@
             ry: null,
             vx: 0,
             vy: 0,
+            vw: 0,
+            vh: 0,
             posAt: 0,
             smoothAt: 0,
             seen: 0,
@@ -1813,7 +1933,7 @@
         const now = Date.now();
         const priorSeen = rec.seen;
         if (nm) rec.nm = String(nm).slice(0, 12);
-        for (const key of ["sc", "wv", "al", "sh"]) {
+        for (const key of ["sc", "wv", "al", "sh", "vw", "vh"]) {
           if (data && data[key] !== undefined && data[key] !== null && Number.isFinite(Number(data[key])) && key !== "ph" && key !== "cl") {
             rec[key] = Number(data[key]);
           }
@@ -1827,8 +1947,10 @@
           const ny = Number.isFinite(Number(data.y)) ? Number(data.y) : rec.y;
           const elapsed = priorSeen ? (now - priorSeen) / 1000 : 0;
           if (elapsed > 0.015 && elapsed < 0.6) {
-            rec.vx = clamp((nx - rec.x) / elapsed, -900, 900);
-            rec.vy = clamp((ny - rec.y) / elapsed, -900, 900);
+            const measuredVx = clamp((nx - rec.x) / elapsed, -900, 900);
+            const measuredVy = clamp((ny - rec.y) / elapsed, -900, 900);
+            rec.vx += (measuredVx - rec.vx) * 0.55;
+            rec.vy += (measuredVy - rec.vy) * 0.55;
           }
           rec.x = nx;
           rec.y = ny;
@@ -1908,7 +2030,7 @@
           return;
         }
         if (event === "start") {
-          if (Number.isFinite(Number(data.at))) arenaArmStart(Number(data.at));
+          if (Number.isFinite(Number(data.at))) arenaArmStart(Number(data.at), Number(data.w), Number(data.h));
           return;
         }
         if (event === "hit") {
@@ -2177,7 +2299,7 @@
         }
       }
 
-      function arenaArmStart(at) {
+      function arenaArmStart(at, width, height) {
         const ms = Math.round(Number(at));
         if (!Number.isFinite(ms)) return;
         if (ms < Date.now() - 1000 || ms > Date.now() + 60000) return;
@@ -2187,13 +2309,15 @@
           return;
         }
         ARENA.startMs = ms;
+        arenaApplyRoundSize(Number(width) > 0 && Number(height) > 0 ? { w: width, h: height } : arenaSharedSize());
       }
 
       function arenaStartRace() {
         if (!ARENA.on || !ARENA.joined) return;
         const at = Date.now() + 8000;
-        arenaEmit("start", { at });
-        arenaArmStart(at);
+        const size = arenaSharedSize();
+        arenaEmit("start", { at, w: size.w, h: size.h });
+        arenaArmStart(at, size.w, size.h);
       }
 
       function showArena(prefill) {
@@ -2217,6 +2341,7 @@
         if (state.playerCount > 1) ARENA.prevCount = state.playerCount;
         selectMode(1, false);
         ARENA.on = true;
+        ARENA.roundSize = null;
         ARENA.peers.clear();
         ARENA.remote.clear();
         ARENA.remoteBullets.clear();
@@ -2232,7 +2357,7 @@
         arenaGoBtn.disabled = true;
         arenaStartNet();
         renderArenaList();
-        if (!ARENA.timer) ARENA.timer = setInterval(arenaTick, 50);
+        if (!ARENA.timer) ARENA.timer = setInterval(arenaTick, 40);
       }
 
       function leaveArena() {
@@ -2241,6 +2366,7 @@
         }
         ARENA.on = false;
         ARENA.startMs = 0;
+        ARENA.roundSize = null;
         ARENA.peers.clear();
         ARENA.remote.clear();
         ARENA.remoteBullets.clear();
@@ -2266,6 +2392,7 @@
         }
         if (state.mode === "over") endScreen.classList.remove("hidden");
         else if (state.mode === "menu") startScreen.classList.remove("hidden");
+        resize();
         updateHud();
       }
 
@@ -2476,13 +2603,28 @@
       function resize() {
         const rect = canvas.getBoundingClientRect();
         state.dpr = Math.min(2, window.devicePixelRatio || 1);
-        state.width = rect.width;
-        state.height = rect.height;
+        state.viewWidth = rect.width;
+        state.viewHeight = rect.height;
+        if (ARENA.on && ARENA.roundSize) {
+          state.width = ARENA.roundSize.w;
+          state.height = ARENA.roundSize.h;
+        } else {
+          state.width = rect.width;
+          state.height = rect.height;
+        }
         canvas.width = Math.round(rect.width * state.dpr);
         canvas.height = Math.round(rect.height * state.dpr);
-        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        arenaUpdateFrame();
+        ctx.setTransform(
+          state.dpr * ARENA.frame.scale,
+          0,
+          0,
+          state.dpr * ARENA.frame.scale,
+          state.dpr * ARENA.frame.offsetX,
+          state.dpr * ARENA.frame.offsetY
+        );
 
-        if (state.mode === "menu" && players.length) {
+        if (state.mode === "menu" && !ARENA.on && players.length) {
           players.forEach((pl, i) => {
             pl.x = state.width * ((i + 1) / (players.length + 1));
             pl.y = state.height * 0.72;
@@ -2586,6 +2728,7 @@
 
       function startGame() {
         if (ARENA.on && state.playerCount !== 1) selectMode(1, false);
+        if (ARENA.on) arenaApplyRoundSize(ARENA.roundSize || arenaSharedSize());
         resetGame();
         if (ARENA.on) players[0].color = arenaColor(ARENA.myId);
         state.mode = "playing";
@@ -3940,10 +4083,10 @@
           }
           const elapsed = r.smoothAt ? clamp((now - r.smoothAt) / 1000, 0.001, 0.06) : 0.016;
           r.smoothAt = now;
-          const ahead = clamp((now - (r.posAt || now)) / 1000, 0, 0.14);
+          const ahead = clamp((now - (r.posAt || now)) / 1000, 0, 0.22);
           const targetX = Number(r.x) + (r.vx || 0) * ahead;
           const targetY = Number(r.y) + (r.vy || 0) * ahead;
-          const k = 1 - Math.exp(-elapsed * 16);
+          const k = 1 - Math.exp(-elapsed * 18);
           r.rx += (targetX - r.rx) * k;
           r.ry += (targetY - r.ry) * k;
         }
@@ -4005,6 +4148,17 @@
       }
 
       function draw() {
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        ctx.clearRect(0, 0, state.viewWidth, state.viewHeight);
+        const frame = ARENA.frame;
+        ctx.setTransform(
+          state.dpr * frame.scale,
+          0,
+          0,
+          state.dpr * frame.scale,
+          state.dpr * frame.offsetX,
+          state.dpr * frame.offsetY
+        );
         drawBackground();
         ctx.save();
         const shakeX = state.shake > 0.1 ? rand(-state.shake, state.shake) : 0;
@@ -4089,18 +4243,25 @@
       function eventPoint(event) {
         const rect = canvas.getBoundingClientRect();
         const point = event.touches ? event.touches[0] : event;
-        return { x: point.clientX - rect.left, y: point.clientY - rect.top };
+        const frame = ARENA.frame;
+        const x = (point.clientX - rect.left - frame.offsetX) / frame.scale;
+        const y = (point.clientY - rect.top - frame.offsetY) / frame.scale;
+        if (x < 0 || x > state.width || y < 0 || y > state.height) return null;
+        return { x, y };
       }
 
       function steerPlayer(pl, event) {
         const pos = eventPoint(event);
+        if (!pos) return false;
         pl.pointerX = clamp(pos.x, pl.radius, state.width - pl.radius);
         pl.pointerY = clamp(pos.y, pl.radius, state.height - pl.radius);
         pl.pointerActive = true;
+        return true;
       }
 
       function claimShip(event) {
         const pos = eventPoint(event);
+        if (!pos) return null;
         const free = alivePlayers().filter((pl) => pl.pointerId === null);
         if (free.length === 0) return null;
         let pick = free[0];
@@ -4132,8 +4293,8 @@
       canvas.addEventListener("pointerdown", (event) => {
         if (state.mode !== "playing") return;
         if (state.playerCount === 1) {
-          steerPlayer(players[0], event);
-          if (event.pointerType !== "touch") releasePulse(players[0]);
+          const moved = steerPlayer(players[0], event);
+          if (moved && event.pointerType !== "touch") releasePulse(players[0]);
           return;
         }
         if (!pointerOwners.has(event.pointerId)) claimShip(event);
