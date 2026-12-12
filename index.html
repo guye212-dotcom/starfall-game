@@ -1373,7 +1373,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           <span>退出擂台</span>
         </button>
-        <p class="lb-foot">不同设备打开同一网址、进相同房间码，即可实时比拼分数；成绩记入排行榜「擂台」页。消息走免费公共通道，偶尔会延迟一两秒。</p>
+        <p class="lb-foot">不同设备打开同一网址、进相同房间码，就会进入同一片战场，一起打同一波敌人；成绩记入排行榜「擂台」页。敌人由主机设备同步，其他设备会有一点点延迟。</p>
         <p class="arena-build" id="arena-build"></p>
       </div>
     </section>
@@ -1537,76 +1537,57 @@
         pointerOwners.clear();
       }
 
+      const SB_WSS = "wss://jxopmbdhxzgvludhbnoz.supabase.co/realtime/v1/websocket";
+      const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
+      const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
+      const ARENA_BUILD = "v6";
+      const ARENA_STATE_MS = 130;
+      const ARENA_WORLD_MS = 110;
+      const ARENA_REMOTE_TTL = 6000;
+
       const ARENA = {
         on: false,
         code: "",
-        ws: null,
-        wsTimer: 0,
-        timer: 0,
-        myId: Math.random().toString(36).slice(2, 8),
+        myId: Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 5),
         peers: new Map(),
-        colorSeq: 0,
-        clockOff: 0,
-        lastPub: 0,
-        pubFailUntil: 0,
+        remote: new Map(),
+        sock: null,
+        joined: false,
+        joinRef: "1",
+        ref: 0,
+        hbTimer: 0,
+        relTimer: 0,
+        timer: 0,
+        tries: 0,
+        hostId: "",
+        isHost: false,
+        snap: null,
+        snapAt: 0,
+        lastStateAt: 0,
+        lastWorldAt: 0,
         startMs: 0,
         dirtyList: true,
         hudDirty: true,
-        net: "none",
-        es: null,
-        esOk: false,
-        wsTries: 0,
-        pollTimer: 0,
-        pollAbort: null,
-        pollBusy: false,
-        pollGap: 4000,
-        netFails: 0,
-        maxTime: 0,
-        seenIds: [],
-        seenSet: new Set(),
-        lastSig: "",
-        penalty: 12000,
-        hiAt: 0,
-        txOk: false,
-        rxAt: 0,
-        up: false,
-        upAt: 0,
-        prevCount: 1,
+        hits: new Map(),
+        picks: new Set(),
         ranked() {
-          return [...this.peers.values()].sort((a, b) => (b.sc || 0) - (a.sc || 0) || a.id.localeCompare(b.id));
+          return [...this.peers.values()].sort((a, b) => (b.sc || 0) - (a.sc || 0) || String(a.id).localeCompare(String(b.id)));
         }
       };
 
-      const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v5";
-      const ARENA_PUB_MIN = 3000;
-      const ARENA_PUB_BEAT = 8000;
-      const ARENA_PEER_TTL = 32000;
+      function arenaTopic() {
+        return "realtime:starfall-" + ARENA.code;
+      }
+
+      function arenaColor(id) {
+        let h = 7;
+        for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) | 0;
+        return PLAYER_TINTS[1 + (Math.abs(h) % (PLAYER_TINTS.length - 1))];
+      }
 
       function arenaName() {
         return board.nickname.trim() || "飞行员";
-      }
-
-      function arenaUrl() {
-        return "https://ntfy.sh/starfall-arena-" + ARENA.code;
-      }
-
-      function arenaWsUrl() {
-        return "wss://ntfy.sh/starfall-arena-" + ARENA.code + "/ws?since=none";
-      }
-
-      function arenaSseUrl() {
-        return "https://ntfy.sh/starfall-arena-" + ARENA.code + "/sse?since=none";
-      }
-
-      function arenaNoteId(id) {
-        if (!id || ARENA.seenSet.has(id)) return;
-        ARENA.seenSet.add(id);
-        ARENA.seenIds.push(id);
-        if (ARENA.seenIds.length > 400) {
-          ARENA.seenSet.delete(ARENA.seenIds.shift());
-        }
       }
 
       function arenaMe() {
@@ -1622,36 +1603,11 @@
           wv: state.wave,
           al: pl ? (pl.alive ? 1 : 0) : 0,
           sh: pl ? pl.shields : 0,
-          ph
+          ph,
+          x: pl ? Math.round(pl.x) : 0,
+          y: pl ? Math.round(pl.y) : 0,
+          cl: arenaColor(ARENA.myId)
         };
-      }
-
-      function arenaSend(obj, urgent) {
-        if (!ARENA.on) return;
-        const now = Date.now();
-        if (now < ARENA.pubFailUntil) return;
-        if (!urgent && now - ARENA.lastPub < ARENA_PUB_MIN) return;
-        ARENA.lastPub = now;
-        if (!obj.id) obj.id = ARENA.myId;
-        if (!obj.nm) obj.nm = arenaName();
-        fetch(arenaUrl(), { method: "POST", body: JSON.stringify(obj), keepalive: Boolean(urgent) })
-          .then((r) => {
-            if (r.status === 429) {
-              ARENA.pubFailUntil = Date.now() + ARENA.penalty;
-              ARENA.penalty = Math.min(60000, ARENA.penalty * 2);
-              ARENA.txOk = false;
-            } else if (!r.ok) {
-              ARENA.pubFailUntil = Date.now() + 6000;
-              ARENA.txOk = false;
-            } else {
-              ARENA.penalty = 12000;
-              ARENA.txOk = true;
-            }
-          })
-          .catch(() => {
-            ARENA.pubFailUntil = Date.now() + 6000;
-            ARENA.txOk = false;
-          });
       }
 
       function setArenaStatus(text, live) {
@@ -1659,293 +1615,369 @@
         arenaStatusEl.classList.toggle("live", Boolean(live));
       }
 
-      function arenaStopPoll() {
-        if (ARENA.pollTimer) {
-          clearTimeout(ARENA.pollTimer);
-          ARENA.pollTimer = 0;
-        }
-        if (ARENA.pollAbort) {
-          try { ARENA.pollAbort.abort(); } catch {
-            // ignore
-          }
-          ARENA.pollAbort = null;
-        }
-        ARENA.pollBusy = false;
-      }
-
-      function arenaStopNet() {
-        if (ARENA.wsTimer) {
-          clearTimeout(ARENA.wsTimer);
-          ARENA.wsTimer = 0;
-        }
-        arenaStopPoll();
-        if (ARENA.es) {
-          const es = ARENA.es;
-          ARENA.es = null;
-          es.onopen = null;
-          es.onmessage = null;
-          es.onerror = null;
-          try { es.close(); } catch {
-            // ignore
-          }
-        }
-        if (ARENA.ws) {
-          const ws = ARENA.ws;
-          ARENA.ws = null;
-          ws.onopen = null;
-          ws.onmessage = null;
-          ws.onclose = null;
-          try { ws.close(); } catch {
-            // ignore
-          }
-        }
-        ARENA.net = "none";
-        ARENA.up = false;
-      }
-
-      function arenaUp(label) {
-        if (!ARENA.on) return;
-        ARENA.up = true;
-        ARENA.upAt = Date.now();
-        ARENA.netFails = 0;
-        setArenaStatus("已连接 · 房间 " + ARENA.code + " · " + label, true);
-        arenaGoBtn.disabled = false;
-        const now = Date.now();
-        if (now - ARENA.hiAt > 6000) {
-          ARENA.hiAt = now;
-          arenaSend({ t: "hi" }, true);
+      function arenaSendRaw(obj) {
+        if (!ARENA.sock || ARENA.sock.readyState !== 1 || !ARENA.joined) return false;
+        ARENA.ref += 1;
+        obj.ref = String(ARENA.ref);
+        if (obj.topic === arenaTopic()) obj.join_ref = ARENA.joinRef;
+        try {
+          ARENA.sock.send(JSON.stringify(obj));
+          return true;
+        } catch {
+          return false;
         }
       }
 
-      function arenaDown(text) {
-        if (!ARENA.on) return;
-        ARENA.up = false;
-        arenaGoBtn.disabled = true;
-        setArenaStatus(text, false);
+      function arenaEmit(event, payload) {
+        return arenaSendRaw({
+          topic: arenaTopic(),
+          event: "broadcast",
+          payload: { type: "broadcast", event, payload }
+        });
       }
 
-      function arenaIngest(raw) {
-        let d;
-        try { d = JSON.parse(raw); } catch { return; }
-        if (!d || typeof d !== "object") return;
-        if (typeof d.time === "number") {
-          const off = d.time * 1000 + 500 - Date.now();
-          if (Math.abs(off) < 600000) ARENA.clockOff = off;
-          if (d.time > ARENA.maxTime) ARENA.maxTime = d.time;
-        }
-        if (d.id) {
-          if (ARENA.seenSet.has(d.id)) return;
-          arenaNoteId(d.id);
-        }
-        if (d.event !== "message" || !d.message) return;
-        let m;
-        try { m = JSON.parse(d.message); } catch { return; }
-        if (!m || m.id === ARENA.myId) return;
-        ARENA.rxAt = Date.now();
-        arenaHandle(m);
-      }
-
-      function arenaTryWs() {
-        if (!ARENA.on) return;
-        let ws = null;
-        try { ws = new WebSocket(arenaWsUrl()); } catch { ws = null; }
-        if (!ws) {
-          arenaTrySse();
+      function arenaSend(obj, urgent) {
+        if (!obj || !ARENA.on) return;
+        if (obj.t === "bye") {
+          arenaEmit("bye", { id: ARENA.myId });
           return;
         }
-        ARENA.ws = ws;
-        let opened = false;
-        const guard = setTimeout(() => {
-          if (opened) return;
-          try { ws.close(); } catch {
-            // ignore
-          }
-        }, 4500);
-        ws.onopen = () => {
-          clearTimeout(guard);
-          opened = true;
-          ARENA.net = "ws";
-          ARENA.upAt = Date.now();
-          arenaStopPoll();
-          arenaUp("实时通道");
-        };
-        ws.onmessage = (ev) => arenaIngest(ev.data);
-        ws.onclose = () => {
-          clearTimeout(guard);
-          if (!ARENA.on || ARENA.ws !== ws) return;
-          ARENA.ws = null;
-          ARENA.up = false;
-          if (opened) {
-            ARENA.net = "none";
-            arenaTrySse();
-            return;
-          }
-          ARENA.wsTries++;
-          if (ARENA.wsTries >= 2) arenaTrySse();
-          else ARENA.wsTimer = setTimeout(arenaTryWs, 1500);
-        };
-      }
-
-      function arenaTrySse() {
-        if (!ARENA.on) return;
-        let es = null;
-        if (typeof EventSource === "function") {
-          try { es = new EventSource(arenaSseUrl()); } catch { es = null; }
-        }
-        if (!es) {
-          arenaTryPoll();
+        if (obj.t === "hi") {
+          arenaEmit("hello", { id: ARENA.myId, nm: arenaName(), t0: Date.now() });
           return;
         }
-        ARENA.es = es;
-        let opened = false;
-        const drop = function () {
-          ARENA.es = null;
-          try { es.close(); } catch {
-            // ignore
-          }
-          arenaTryPoll();
-        };
-        const guard = setTimeout(() => {
-          if (!opened && ARENA.es === es) drop();
-        }, 7000);
-        es.onopen = () => {
-          clearTimeout(guard);
-          opened = true;
-          ARENA.net = "sse";
-          ARENA.upAt = Date.now();
-          arenaStopPoll();
-          arenaUp("长连通道");
-        };
-        es.onmessage = (ev) => {
-          clearTimeout(guard);
-          if (!opened) {
-            opened = true;
-            ARENA.net = "sse";
-            ARENA.upAt = Date.now();
-            arenaStopPoll();
-            arenaUp("长连通道");
-          }
-          arenaIngest(ev.data);
-        };
-        es.onerror = () => {
-          clearTimeout(guard);
-          if (!ARENA.on || ARENA.es !== es) return;
-          ARENA.net = "none";
-          ARENA.up = false;
-          drop();
-        };
+        arenaStateSend();
       }
 
-      function arenaTryPoll() {
-        if (!ARENA.on) return;
-        arenaStopPoll();
-        ARENA.net = "poll";
-        ARENA.pollGap = 4000;
-        ARENA.netFails = 0;
-        arenaSend({ t: "hi" }, true);
-        arenaPollOnce();
-      }
-
-      function arenaPollOnce() {
-        if (!ARENA.on || ARENA.pollBusy || ARENA.net !== "poll") return;
-        ARENA.pollBusy = true;
-        const ac = new AbortController();
-        ARENA.pollAbort = ac;
-        const since = ARENA.maxTime || Math.floor(Date.now() / 1000) - 3;
-        fetch(arenaUrl() + "/json?since=" + since + "&poll=1", { cache: "no-store", signal: ac.signal })
-          .then((r) => {
-            if (r.status === 429) {
-              ARENA.pollGap = Math.min(20000, Math.max(8000, ARENA.pollGap) * 2);
-              return null;
-            }
-            if (!r.ok) {
-              ARENA.pollGap = Math.min(20000, ARENA.pollGap + 4000);
-              return null;
-            }
-            return r.text();
-          })
-          .then((txt) => {
-            if (txt === null || txt === undefined) return;
-            if (!ARENA.up) arenaUp("轮询通道");
-            if (ARENA.pollGap !== 4000) ARENA.pollGap = 4000;
-            const rows = txt.split("\n");
-            for (let i = 0; i < rows.length; i++) {
-              if (rows[i].trim()) arenaIngest(rows[i]);
-            }
-          })
-          .catch(() => {
-            if (!ARENA.on || ARENA.net !== "poll") return;
-            ARENA.netFails++;
-            if (ARENA.netFails >= 4) {
-              ARENA.net = "none";
-              arenaStopPoll();
-              arenaDown("公共通道没有响应，请切换网络或稍后再试");
-              return;
-            }
-          })
-          .finally(() => {
-            ARENA.pollBusy = false;
-            ARENA.pollAbort = null;
-            if (!ARENA.on || ARENA.net !== "poll") return;
-            ARENA.pollTimer = setTimeout(arenaPollOnce, ARENA.pollGap);
-          });
-      }
-
-      function arenaStartNet() {
-        arenaStopNet();
-        ARENA.maxTime = Math.floor(Date.now() / 1000) - 3;
-        ARENA.seenIds = [];
-        ARENA.seenSet = new Set();
-        ARENA.wsTries = 0;
-        ARENA.netFails = 0;
-        ARENA.penalty = 12000;
-        ARENA.hiAt = 0;
-        ARENA.lastSig = "";
-        arenaTryWs();
-      }
-
-      function arenaMaybePub() {
-        if (ARENA.net === "none" || !ARENA.up) return;
-        const now = Date.now();
-        if (now < ARENA.pubFailUntil) return;
+      function arenaStateSend() {
+        if (!ARENA.on || !ARENA.joined) return;
         const me = arenaMe();
-        const sig = me.sc + "|" + me.wv + "|" + me.al + "|" + me.sh + "|" + me.ph;
-        const gap = sig === ARENA.lastSig ? ARENA_PUB_BEAT : ARENA_PUB_MIN;
-        if (now - ARENA.lastPub < gap) return;
-        ARENA.lastSig = sig;
-        arenaSend({ t: "s", ...me });
+        arenaEmit("st", me);
+        if (ARENA.hits.size) {
+          const hits = [...ARENA.hits.entries()];
+          ARENA.hits.clear();
+          arenaEmit("hit", { from: ARENA.myId, hits });
+        }
+        if (ARENA.picks.size) {
+          const picks = [...ARENA.picks];
+          ARENA.picks.clear();
+          arenaEmit("pick", { from: ARENA.myId, ids: picks });
+        }
       }
 
-      function arenaHandle(m) {
-        if (m.t === "bye") {
-          ARENA.peers.delete(m.id);
-          ARENA.dirtyList = true;
-          return;
+      function arenaWorldPayload() {
+        const en = [];
+        for (const e of enemies) {
+          if (e.dead) continue;
+          en.push([e.id, Math.round(e.x), Math.round(e.y), e.size, e.hp, Math.round(e.radius), Math.round(e.vx), Math.round(e.vy)]);
         }
-        const known = ARENA.peers.get(m.id);
-        if (m.t === "hi" && !known) arenaSend({ t: "hi" }, true);
-        const rec = known || {
-          id: m.id,
-          sc: 0,
-          wv: 1,
-          al: 1,
-          sh: 3,
-          ph: "ready",
-          seen: 0,
-          color: PLAYER_TINTS[1 + (ARENA.colorSeq++ % (PLAYER_TINTS.length - 1))]
+        const fb = [];
+        for (const s of foeBullets) fb.push([Math.round(s.x), Math.round(s.y), Math.round(s.vx), Math.round(s.vy)]);
+        const pw = [];
+        for (const p of powerups) if (!p.taken) pw.push([p.id, Math.round(p.x), Math.round(p.y), p.kind]);
+        return { w: state.wave, en, fb, pw, ph: state.mode };
+      }
+
+      function arenaMakeEnemy(id, x, y, size, hp, radius, vx, vy) {
+        return {
+          id,
+          x,
+          y,
+          vx: vx || 0,
+          vy: vy || 0,
+          radius,
+          hp,
+          maxHp: size === "large" ? 5 : size === "medium" ? 3 : 1,
+          size,
+          angle: 0,
+          spin: 0,
+          seed: (Number(id) || 1) * 13 % 100,
+          fireAt: 0,
+          flash: 0,
+          dead: false,
+          ghost: true
         };
+      }
+
+      function arenaWorldApply(snap) {
+        if (!snap) return;
+        ARENA.snap = snap;
+        ARENA.snapAt = Date.now();
+      }
+
+      function arenaWorldSync(dt) {
+        const snap = ARENA.snap;
+        if (!snap || ARENA.isHost) return;
+        const k = Math.min(1, dt * 16);
+        const ids = new Set();
+        for (const row of snap.en || []) {
+          const id = row[0];
+          if (id === undefined || id === null) continue;
+          ids.add(id);
+          let e = null;
+          for (const item of enemies) if (item.id === id) { e = item; break; }
+          if (!e) {
+            e = arenaMakeEnemy(id, row[1], row[2], row[3], row[4], row[5], row[6], row[7]);
+            enemies.push(e);
+          } else {
+            e.x += (row[1] - e.x) * k;
+            e.y += (row[2] - e.y) * k;
+            e.hp = row[4];
+            e.radius = row[5];
+            if (Number.isFinite(row[6])) e.vx = row[6];
+            if (Number.isFinite(row[7])) e.vy = row[7];
+          }
+        }
+        if (ids.size || snap.en) enemies = enemies.filter((e) => e.dead || ids.has(e.id));
+        if (snap.w && snap.w !== state.wave) state.wave = snap.w;
+        const shots = snap.fb || [];
+        if (shots.length !== foeBullets.length) {
+          foeBullets = shots.map((s) => ({ x: s[0], y: s[1], vx: s[2], vy: s[3], radius: 5, life: 8, trail: [] }));
+        } else {
+          for (let i = 0; i < shots.length; i += 1) {
+            foeBullets[i].x += (shots[i][0] - foeBullets[i].x) * k;
+            foeBullets[i].y += (shots[i][1] - foeBullets[i].y) * k;
+          }
+        }
+        const pids = new Set();
+        for (const row of snap.pw || []) {
+          const id = row[0];
+          pids.add(id);
+          let p = null;
+          for (const item of powerups) if (item.id === id) { p = item; break; }
+          if (!p) {
+            p = { id, x: row[1], y: row[2], kind: row[3], vx: 0, vy: 0, radius: 11, life: 12, angle: 0, spin: 0, pulse: Math.random() * 6, taken: false };
+            powerups.push(p);
+          } else {
+            p.x += (row[1] - p.x) * k;
+            p.y += (row[2] - p.y) * k;
+          }
+        }
+        if (pids.size || snap.pw) powerups = powerups.filter((p) => p.taken || pids.has(p.id));
+      }
+
+      function arenaTouch(id, nm, data) {
+        if (!id || id === ARENA.myId) return;
+        let rec = ARENA.peers.get(id);
+        const isNew = !rec;
+        if (!rec) {
+          rec = { id, sc: 0, wv: 1, al: 1, sh: 3, ph: "ready", x: 0, y: 0, seen: 0, color: arenaColor(id) };
+          ARENA.peers.set(id, rec);
+          ARENA.dirtyList = true;
+        }
         rec.seen = Date.now();
-        if (m.nm) rec.nm = String(m.nm).slice(0, 12);
-        if (Number.isFinite(m.sc)) rec.sc = m.sc;
-        if (Number.isFinite(m.wv)) rec.wv = m.wv;
-        if (m.al !== undefined) rec.al = m.al;
-        if (m.sh !== undefined) rec.sh = m.sh;
-        if (m.ph) rec.ph = m.ph;
-        ARENA.peers.set(m.id, rec);
-        if (m.t === "go" && Number.isFinite(m.at)) arenaArmStart(m.at);
+        if (nm) rec.nm = String(nm).slice(0, 12);
+        for (const key of ["sc", "wv", "al", "sh", "ph", "x", "y", "cl"]) {
+          if (data && data[key] !== undefined && data[key] !== null && Number.isFinite(Number(data[key])) && key !== "ph" && key !== "cl") {
+            rec[key] = Number(data[key]);
+          }
+        }
+        if (data && data.ph) rec.ph = String(data.ph);
+        if (data && data.cl) rec.color = String(data.cl);
+        if (data && Number.isFinite(Number(data.x))) rec.x = Number(data.x);
+        if (data && Number.isFinite(Number(data.y))) rec.y = Number(data.y);
+        if (data && data.al !== undefined) rec.al = Number(data.al);
+        if (data && data.sh !== undefined) rec.sh = Number(data.sh);
+        if (Math.abs((rec.x || 0)) > 4 || Math.abs((rec.y || 0)) > 4) ARENA.remote.set(id, rec);
+        else ARENA.remote.set(id, rec);
+        if (isNew) arenaEmit("here", { id: ARENA.myId, nm: arenaName() });
         ARENA.dirtyList = true;
       }
 
+      function arenaRefreshHost() {
+        let best = ARENA.myId;
+        for (const id of ARENA.peers.keys()) if (String(id) < String(best)) best = id;
+        ARENA.hostId = best;
+        ARENA.isHost = best === ARENA.myId;
+      }
+
+      function arenaOnEvent(event, data) {
+        if (!data || typeof data !== "object") return;
+        if (event === "hello") {
+          if (data.id === ARENA.myId) return;
+          const known = ARENA.peers.has(data.id);
+          arenaTouch(data.id, data.nm, data);
+          if (!known) arenaEmit("here", { id: ARENA.myId, nm: arenaName() });
+          arenaRefreshHost();
+          return;
+        }
+        if (event === "here") {
+          if (data.id === ARENA.myId) return;
+          arenaTouch(data.id, data.nm, data);
+          arenaRefreshHost();
+          return;
+        }
+        if (event === "st") {
+          if (data.id === ARENA.myId) return;
+          arenaTouch(data.id, data.nm, data);
+          arenaRefreshHost();
+          return;
+        }
+        if (event === "world") {
+          if (data.host && data.host !== ARENA.myId && data.host === ARENA.hostId) arenaWorldApply(data.snap);
+          return;
+        }
+        if (event === "start") {
+          if (Number.isFinite(Number(data.at))) arenaArmStart(Number(data.at));
+          return;
+        }
+        if (event === "hit") {
+          if (!ARENA.isHost || !Array.isArray(data.hits)) return;
+          for (const pair of data.hits) {
+            const id = pair && pair[0];
+            const dmg = Number(pair && pair[1]) || 0;
+            if (!dmg) continue;
+            const enemy = enemies.find((e) => e.id === id && !e.dead);
+            if (enemy) damageEnemy(enemy, dmg, true, null);
+          }
+          return;
+        }
+        if (event === "pick") {
+          if (!ARENA.isHost || !Array.isArray(data.ids)) return;
+          for (const p of powerups) if (data.ids.indexOf(p.id) > -1) p.taken = true;
+          powerups = powerups.filter((p) => !p.taken);
+          return;
+        }
+        if (event === "bye") {
+          if (data.id) {
+            ARENA.peers.delete(data.id);
+            ARENA.remote.delete(data.id);
+            ARENA.dirtyList = true;
+            arenaRefreshHost();
+          }
+        }
+      }
+
+      function arenaStopNet() {
+        if (ARENA.hbTimer) {
+          clearInterval(ARENA.hbTimer);
+          ARENA.hbTimer = 0;
+        }
+        if (ARENA.relTimer) {
+          clearTimeout(ARENA.relTimer);
+          ARENA.relTimer = 0;
+        }
+        if (ARENA.sock) {
+          const sock = ARENA.sock;
+          ARENA.sock = null;
+          sock.onopen = null;
+          sock.onmessage = null;
+          sock.onclose = null;
+          sock.onerror = null;
+          try { sock.close(); } catch {
+            // ignore
+          }
+        }
+        ARENA.joined = false;
+        ARENA.isHost = false;
+      }
+
+      function arenaConnect() {
+        arenaStopNet();
+        setArenaStatus("正在连接服务器…", false);
+        let sock = null;
+        try {
+          sock = new WebSocket(SB_WSS + "?apikey=" + encodeURIComponent(SB_KEY) + "&vsn=1.0.0");
+        } catch {
+          sock = null;
+        }
+        if (!sock) {
+          setArenaStatus("浏览器不支持联机通道", false);
+          return;
+        }
+        ARENA.sock = sock;
+        sock.onopen = () => {
+          if (!ARENA.on || ARENA.sock !== sock) return;
+          ARENA.ref += 1;
+          ARENA.joinRef = String(ARENA.ref);
+          sock.send(JSON.stringify({
+            topic: arenaTopic(),
+            event: "phx_join",
+            payload: { config: { broadcast: { ack: false, self: false }, presence: { key: ARENA.myId } } },
+            ref: ARENA.joinRef,
+            join_ref: ARENA.joinRef
+          }));
+        };
+        sock.onmessage = (ev) => {
+          if (!ARENA.on || ARENA.sock !== sock) return;
+          let d;
+          try { d = JSON.parse(ev.data); } catch { return; }
+          if (!d) return;
+          if (d.event === "phx_reply" && d.topic === arenaTopic()) {
+            const ok = d.payload && d.payload.status === "ok";
+            if (ok && !ARENA.joined) {
+              ARENA.joined = true;
+              ARENA.tries = 0;
+              ARENA.hbTimer = setInterval(() => {
+                if (ARENA.sock) {
+                  ARENA.ref += 1;
+                  try { ARENA.sock.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(ARENA.ref), join_ref: null })); } catch {
+                    // ignore
+                  }
+                }
+              }, 20000);
+              setArenaStatus("已连接 · 房间 " + ARENA.code, true);
+              arenaGoBtn.disabled = false;
+              arenaEmit("hello", { id: ARENA.myId, nm: arenaName(), t0: Date.now() });
+              arenaRefreshHost();
+            } else if (!ok) {
+              setArenaStatus("进入房间失败，重试中…", false);
+              sock.close();
+            }
+            return;
+          }
+          if (d.event === "broadcast" && d.payload) {
+            arenaOnEvent(d.payload.event, d.payload.payload);
+          }
+        };
+        sock.onclose = () => {
+          if (!ARENA.on || ARENA.sock !== sock) return;
+          ARENA.joined = false;
+          ARENA.sock = null;
+          if (ARENA.hbTimer) {
+            clearInterval(ARENA.hbTimer);
+            ARENA.hbTimer = 0;
+          }
+          arenaGoBtn.disabled = true;
+          ARENA.isHost = false;
+          setArenaStatus("连接断开，正在重连…", false);
+          ARENA.tries += 1;
+          ARENA.relTimer = setTimeout(arenaConnect, Math.min(8000, 1200 * ARENA.tries));
+        };
+        sock.onerror = () => {
+          // onclose handles the retry
+        };
+      }
+
+      function arenaStartNet() {
+        ARENA.tries = 0;
+        ARENA.joined = false;
+        ARENA.isHost = false;
+        ARENA.snap = null;
+        ARENA.hits.clear();
+        ARENA.picks.clear();
+        arenaConnect();
+      }
+
+      function arenaMaybePub() {
+        if (!ARENA.on || !ARENA.joined) return;
+        const now = Date.now();
+        if (now - ARENA.lastStateAt < ARENA_STATE_MS) return;
+        ARENA.lastStateAt = now;
+        arenaStateSend();
+        if (ARENA.isHost && state.mode === "playing" && now - ARENA.lastWorldAt >= ARENA_WORLD_MS) {
+          ARENA.lastWorldAt = now;
+          arenaEmit("world", { host: ARENA.myId, snap: arenaWorldPayload() });
+        }
+      }
+
+      function arenaIngest() {
+        // Kept for compatibility with older call sites.
+      }
+
+      function arenaHandle() {
+        // Kept for compatibility with older call sites.
+      }
       function arenaPhase(r) {
         if (r.ph === "go") return "激斗 W" + String(r.wv || 1).padStart(2, "0");
         if (r.ph === "done") return "已完赛";
@@ -1983,7 +2015,7 @@
 
       function arenaSelfRow() {
         const me = arenaMe();
-        return { ...me, color: PLAYER_TINTS[0], nm: arenaName() + "(我)", me: true };
+        return { ...me, color: arenaColor(ARENA.myId), nm: arenaName() + "(我)", me: true };
       }
 
       function renderArenaList() {
@@ -2031,20 +2063,15 @@
         if (!ARENA.on) return;
         const now = Date.now();
         arenaMaybePub();
-        if (ARENA.net === "poll" && ARENA.up && state.mode !== "playing" && now - ARENA.upAt > 45000) {
-          ARENA.upAt = now;
-          ARENA.wsTries = 0;
-          ARENA.net = "none";
-          arenaStopPoll();
-          arenaTryWs();
-        }
         let expired = false;
         for (const [id, p] of ARENA.peers) {
-          if (now - p.seen > ARENA_PEER_TTL) {
+          if (now - p.seen > ARENA_REMOTE_TTL) {
             ARENA.peers.delete(id);
+            ARENA.remote.delete(id);
             expired = true;
           }
         }
+        if (expired) arenaRefreshHost();
         if (expired || ARENA.dirtyList) renderArenaList();
         ARENA.hudDirty = true;
         renderArenaHud();
@@ -2061,10 +2088,10 @@
         }
       }
 
-      function arenaArmStart(atSec) {
-        if (!atSec) return;
-        const ms = Math.round(atSec * 1000 - ARENA.clockOff);
-        if (ms < Date.now() - 1000) return;
+      function arenaArmStart(at) {
+        const ms = Math.round(Number(at));
+        if (!Number.isFinite(ms)) return;
+        if (ms < Date.now() - 1000 || ms > Date.now() + 60000) return;
         if (ARENA.startMs && Math.abs(ARENA.startMs - ms) < 1500) return;
         if (state.mode === "playing" || state.mode === "paused") {
           showToast("新一局擂台即将开跑");
@@ -2074,16 +2101,16 @@
       }
 
       function arenaStartRace() {
-        if (!ARENA.on || ARENA.net === "none") return;
-        const at = Math.round((Date.now() + ARENA.clockOff) / 1000) + 8;
-        arenaSend({ t: "go", at }, true);
+        if (!ARENA.on || !ARENA.joined) return;
+        const at = Date.now() + 8000;
+        arenaEmit("start", { at });
         arenaArmStart(at);
       }
 
       function showArena(prefill) {
         if (prefill) arenaCodeEl.value = prefill;
         arenaNameEl.value = board.nickname;
-        if (arenaBuildEl) arenaBuildEl.textContent = "通道 " + ARENA_BUILD + " 实时/长连/轮询自动切换";
+        if (arenaBuildEl) arenaBuildEl.textContent = "服务器 " + ARENA_BUILD + " · 共享战场";
         startScreen.classList.add("hidden");
         endScreen.classList.add("hidden");
         arenaScreen.classList.remove("hidden");
@@ -2102,8 +2129,8 @@
         selectMode(1, false);
         ARENA.on = true;
         ARENA.peers.clear();
-        ARENA.colorSeq = 0;
-        ARENA.pubFailUntil = 0;
+        ARENA.remote.clear();
+        ARENA.snap = null;
         ARENA.startMs = 0;
         ARENA.dirtyList = true;
         try {
@@ -2113,10 +2140,9 @@
         }
         setArenaStatus("正在连接通道…", false);
         arenaGoBtn.disabled = true;
-        ARENA.up = false;
         arenaStartNet();
         renderArenaList();
-        if (!ARENA.timer) ARENA.timer = setInterval(arenaTick, 400);
+        if (!ARENA.timer) ARENA.timer = setInterval(arenaTick, 120);
       }
 
       function leaveArena() {
@@ -2126,6 +2152,8 @@
         ARENA.on = false;
         ARENA.startMs = 0;
         ARENA.peers.clear();
+        ARENA.remote.clear();
+        ARENA.snap = null;
         if (ARENA.timer) {
           clearInterval(ARENA.timer);
           ARENA.timer = 0;
@@ -2189,6 +2217,8 @@
       let floaters = [];
       let powerups = [];
       let foeBullets = [];
+      let enemySeq = 0;
+      let powerSeq = 0;
       let audio = null;
       let toastTimer = 0;
 
@@ -2464,6 +2494,7 @@
       function startGame() {
         if (ARENA.on && state.playerCount !== 1) selectMode(1, false);
         resetGame();
+        if (ARENA.on) players[0].color = arenaColor(ARENA.myId);
         state.mode = "playing";
         startScreen.classList.add("hidden");
         endScreen.classList.add("hidden");
@@ -2737,6 +2768,7 @@
         const baseSpeed = (size === "small" ? 58 : size === "medium" ? 42 : 28) * (1 + waveBoost);
         const speed = baseSpeed * rand(0.82, 1.18);
         enemies.push({
+          id: (enemySeq += 1),
           x,
           y,
           vx: Math.cos(angle) * speed,
@@ -2798,6 +2830,7 @@
         const angle = rand(0, TAU);
         const speed = rand(20, 55);
         powerups.push({
+          id: (powerSeq += 1),
           x: enemy.x,
           y: enemy.y,
           kind,
@@ -2945,6 +2978,9 @@
 
       function damageEnemy(enemy, amount, silent = false, owner = null) {
         if (enemy.dead) return;
+        if (ARENA.on && ARENA.joined && !ARENA.isHost && enemy.id) {
+          ARENA.hits.set(enemy.id, (ARENA.hits.get(enemy.id) || 0) + amount);
+        }
         enemy.hp -= amount;
         enemy.flash = 0.12;
         if (enemy.hp > 0) {
@@ -2957,7 +2993,7 @@
 
         enemy.dead = true;
         const value = enemy.size === "large" ? 260 : enemy.size === "medium" ? 110 : 40;
-        const credit = owner || players[0];
+        const credit = owner === null ? null : (owner || players[0]);
         if (credit) {
           credit.score += value;
           credit.combo = Math.min(9, credit.combo + 1);
@@ -2967,7 +3003,7 @@
         for (let i = 0; i < shardCount; i += 1) {
           spawnShard(enemy.x + rand(-enemy.radius * 0.4, enemy.radius * 0.4), enemy.y + rand(-enemy.radius * 0.4, enemy.radius * 0.4));
         }
-        maybeDropPowerup(enemy);
+        if (!ARENA.on || !ARENA.joined || ARENA.isHost) maybeDropPowerup(enemy);
         spawnBurst(enemy.x, enemy.y, enemy.size === "large" ? "#ff6f61" : "#58e6d9", enemy.size === "large" ? 24 : 12, enemy.size === "large" ? 210 : 130);
         addShockwave(enemy.x, enemy.y, enemy.size === "large" ? "#ff6f61" : "#58e6d9", enemy.radius * 2.7, 2);
         addFloater(enemy.x, enemy.y - enemy.radius * 0.55, `+${value}`);
@@ -3158,7 +3194,7 @@
               if (!pl.alive) continue;
               const pd = Math.sqrt(distanceSq(pl, enemy));
               if (pd < pl.radius + enemy.radius * 0.82) {
-                if (pl.invulnerable <= 0) {
+                if (pl.invulnerable <= 0 && (!ARENA.on || ARENA.isHost)) {
                   enemy.dead = true;
                   spawnBurst(enemy.x, enemy.y, "#ff6f61", 15, 170);
                 }
@@ -3167,6 +3203,17 @@
               }
               if (!enemy.grazed && pd < pl.radius + enemy.radius + 30) {
                 grazeEnemy(enemy, pl);
+              }
+            }
+            if (!enemy.dead && ARENA.on && ARENA.joined && ARENA.isHost) {
+              for (const r of ARENA.peers.values()) {
+                if (!r.al) continue;
+                const rd = Math.hypot((Number(r.x) || 0) - enemy.x, (Number(r.y) || 0) - enemy.y);
+                if (rd < 15 + enemy.radius * 0.82) {
+                  enemy.dead = true;
+                  spawnBurst(enemy.x, enemy.y, "#ff6f61", 12, 150);
+                  break;
+                }
               }
             }
           }
@@ -3323,6 +3370,7 @@
           if (dist < owner.radius + p.radius + 6) {
             p.life = 0;
             applyPowerup(p, owner);
+            if (ARENA.on && ARENA.joined && !ARENA.isHost && p.id) ARENA.picks.add(p.id);
           }
         }
         powerups = powerups.filter((p) => p.life > 0);
@@ -3415,13 +3463,14 @@
         state.time += dt;
         updateStars(dt);
         updatePlayers(dt);
+        if (ARENA.on && ARENA.joined && !ARENA.isHost && state.mode === "playing") arenaWorldSync(dt);
         updateEnemies(dt);
         updateBullets(dt);
         updateFoeBullets(dt);
         updateShards(dt);
         updatePowerups(dt);
         updateParticles(dt);
-        updateSpawner(dt);
+        if (!ARENA.on || ARENA.isHost) updateSpawner(dt);
         state.shake *= Math.exp(-dt * 8);
         if (state.hitFlash > 0) state.hitFlash = Math.max(0, state.hitFlash - dt * 2.5);
         if (players.some((pl) => pl.alive && pl.shields === 1)) {
@@ -3786,6 +3835,38 @@
         return `rgba(${r}, ${g}, ${b}, ${alpha})`;
       }
 
+      function drawRemoteShip(r) {
+        const x = Number(r.x) || 0;
+        const y = Number(r.y) || 0;
+        if (!x && !y) return;
+        const tint = r.color || "#58e6d9";
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.lineTo(10, 11);
+        ctx.lineTo(0, 6);
+        ctx.lineTo(-10, 11);
+        ctx.closePath();
+        ctx.fillStyle = hexToRgba(tint, 0.82);
+        ctx.shadowColor = tint;
+        ctx.shadowBlur = 14;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, TAU);
+        ctx.strokeStyle = hexToRgba(tint, 0.28);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.font = "700 10px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = hexToRgba(tint, 0.9);
+        ctx.fillText(String(r.nm || "玩家").slice(0, 12), x, y + 30);
+        ctx.restore();
+      }
+
       function draw() {
         drawBackground();
         ctx.save();
@@ -3799,6 +3880,11 @@
         for (const shot of foeBullets) drawFoeBullet(shot);
         for (const enemy of enemies) drawEnemy(enemy);
         for (const pl of players) drawShip(pl);
+        if (ARENA.on && ARENA.joined) {
+          for (const r of ARENA.peers.values()) {
+            if (r.al) drawRemoteShip(r);
+          }
+        }
         drawParticles();
         drawCombo();
         if (state.slowTimer > 0) {
@@ -4004,11 +4090,7 @@
       document.getElementById("arena-invite").addEventListener("click", copyArenaInvite);
       document.getElementById("arena-leave").addEventListener("click", leaveArena);
       window.addEventListener("pagehide", () => {
-        if (ARENA.on) {
-          fetch(arenaUrl(), { method: "POST", body: JSON.stringify({ t: "bye", id: ARENA.myId }), keepalive: true }).catch(() => {
-            // page is unloading
-          });
-        }
+        if (ARENA.on) arenaSend({ t: "bye" }, true);
       });
       lbTabsEl.addEventListener("click", (event) => {
         const btn = event.target.closest(".lb-tab");
