@@ -1829,6 +1829,8 @@
         hitSlow: 0,
         hitFlash: 0,
         warnedFor: 0,
+        bossWave: 0,
+        nextBossWave: 5,
         playerCount: 1,
         equippedSkin: "star",
         dpr: 1,
@@ -1838,6 +1840,8 @@
         height: innerHeight,
         frameId: 0
       };
+
+      let soloLastTap = null;
 
       const PLAYER_TINTS = ["#58e6d9", "#ffc857", "#ff6f61", "#5ab9ff", "#b78cff", "#7dedad"];
       const SKINS = [
@@ -1971,6 +1975,11 @@
           rapidTimer: 0,
           vacuumTimer: 0,
           overloadTimer: 0,
+          splitTimer: 0,
+          dashCharges: 0,
+          dashCd: 0,
+          chargeTimer: 0,
+          charging: 0,
           fireTimer: 0,
           pulseCooldown: 0,
           pulseMax: 7,
@@ -2016,7 +2025,7 @@
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v17";
+      const ARENA_BUILD = "v21";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 60;
       const ARENA_REMOTE_TTL = 6000;
@@ -2524,6 +2533,7 @@
         for (const e of enemies) {
           if (e.dead) continue;
           en.push([e.id, Math.round(e.x), Math.round(e.y), e.size, e.hp, Math.round(e.radius), Math.round(e.vx), Math.round(e.vy)]);
+          en.push([e.id, Math.round(e.x), Math.round(e.y), e.size, e.hp, Math.round(e.radius), Math.round(e.vx), Math.round(e.vy), e.type || "grunt"]);
         }
         const fb = [];
         for (const s of foeBullets) fb.push([Math.round(s.x), Math.round(s.y), Math.round(s.vx), Math.round(s.vy)]);
@@ -2532,7 +2542,7 @@
         return { w: state.wave, en, fb, pw, ph: state.mode };
       }
 
-      function arenaMakeEnemy(id, x, y, size, hp, radius, vx, vy) {
+      function arenaMakeEnemy(id, x, y, size, hp, radius, vx, vy, type) {
         return {
           id,
           x,
@@ -2541,8 +2551,9 @@
           vy: vy || 0,
           radius,
           hp,
-          maxHp: size === "large" ? 5 : size === "medium" ? 3 : 1,
+          maxHp: size === "boss" ? hp : size === "large" ? 5 : size === "medium" ? 3 : 1,
           size,
+          type: type || "grunt",
           angle: 0,
           spin: 0,
           seed: (Number(id) || 1) * 13 % 100,
@@ -2571,7 +2582,7 @@
           let e = null;
           for (const item of enemies) if (item.id === id) { e = item; break; }
           if (!e) {
-            e = arenaMakeEnemy(id, row[1], row[2], row[3], row[4], row[5], row[6], row[7]);
+            e = arenaMakeEnemy(id, row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8]);
             enemies.push(e);
           } else {
             e.x += (row[1] - e.x) * k;
@@ -3614,6 +3625,8 @@
         state.hitSlow = 0;
         state.hitFlash = 0;
         state.warnedFor = 0;
+        state.bossWave = 0;
+        state.nextBossWave = 5;
         enemies = [];
         bullets = [];
         foeBullets = [];
@@ -3939,8 +3952,12 @@
       function spawnEnemy(forcedX, forcedY, sizeOverride) {
         const sizeRoll = Math.random();
         const waveBoost = Math.min(1.8, state.wave * 0.08);
-        let size = sizeRoll > 0.82 ? "large" : sizeRoll > 0.5 ? "medium" : "small";
-        if (sizeOverride) size = sizeOverride;
+        let type = "grunt";
+        const typeRoll = Math.random();
+        if (state.wave >= 4 && typeRoll > 0.86) type = "brute";
+        else if (state.wave >= 3 && typeRoll > 0.66) type = "drone";
+        else if (state.wave >= 2 && typeRoll > 0.42) type = "turret";
+        let size = sizeOverride || (type === "drone" ? "small" : type === "brute" ? "large" : type === "turret" ? "medium" : (sizeRoll > 0.82 ? "large" : sizeRoll > 0.5 ? "medium" : "small"));
         const radius = size === "large" ? rand(32, 41) : size === "medium" ? rand(21, 28) : rand(12, 17);
         const hp = size === "large" ? 5 : size === "medium" ? 3 : 1;
         let x;
@@ -3985,8 +4002,38 @@
           seed: rand(0, 100),
           fireAt: size === "small" ? 0 : state.time + rand(1.8, 3.4),
           flash: 0,
+          dead: false,
+          type
+        });
+      }
+
+      function spawnBoss() {
+        const radius = rand(64, 78);
+        const variants = ["boss", "cruiser", "annihilator"];
+        const type = variants[Math.floor(Math.random() * variants.length)];
+        const profile = ENEMY_TYPES[type];
+        const hp = Math.round((120 + state.wave * 12) * (profile.hpScale || 1));
+        enemies.push({
+          id: (enemySeq += 1),
+          x: state.width * 0.5,
+          y: -radius - 20,
+          vx: 0,
+          vy: 26 + Math.min(40, state.wave * 1.4),
+          radius,
+          hp,
+          maxHp: hp,
+          size: "boss",
+          type,
+          angle: 0,
+          spin: 0.7,
+          seed: rand(0, 100),
+          fireAt: state.time + 1.6,
+          flash: 0,
           dead: false
         });
+        showToast("警告：Boss 来袭");
+        addShockwave(state.width * 0.5, radius + 20, profile.color, 260, 3);
+        playSound("warn");
       }
 
       function spawnShard(x, y, value = 1) {
@@ -4011,7 +4058,21 @@
         rapid: { color: "#ff9f43", weight: 25 },
         slow: { color: "#5ab9ff", weight: 20 },
         vacuum: { color: "#b78cff", weight: 25 },
-        overload: { color: "#ff6f61", weight: 22 }
+        overload: { color: "#ff6f61", weight: 22 },
+        split: { color: "#7dedad", weight: 18 },
+        dash: { color: "#58e6d9", weight: 16 },
+        charge: { color: "#ffd166", weight: 14 },
+        heal: { color: "#ff9ff3", weight: 12 }
+      };
+
+      const ENEMY_TYPES = {
+        grunt: { color: "#78d8ee", fill: "rgba(25, 67, 78, 0.84)", points: 6, score: 40, shards: 1, shoots: false },
+        drone: { color: "#ff8c60", fill: "rgba(64, 32, 44, 0.86)", points: 6, score: 70, shards: 1, shoots: false },
+        brute: { color: "#b78cff", fill: "rgba(48, 34, 66, 0.88)", points: 8, score: 240, shards: 4, shoots: false },
+        turret: { color: "#5ab9ff", fill: "rgba(24, 52, 80, 0.88)", points: 7, score: 160, shards: 2, shoots: true },
+        boss: { color: "#ff6f61", fill: "rgba(70, 20, 28, 0.9)", points: 12, score: 4000, shards: 12, shoots: true, boss: true, hpScale: 1 },
+        cruiser: { color: "#b78cff", fill: "rgba(48, 34, 66, 0.9)", points: 12, score: 4800, shards: 12, shoots: true, boss: true, hpScale: 1.15 },
+        annihilator: { color: "#5ab9ff", fill: "rgba(24, 52, 80, 0.9)", points: 12, score: 5600, shards: 14, shoots: true, boss: true, hpScale: 1.3 }
       };
 
       function maybeDropPowerup(enemy) {
@@ -4144,9 +4205,11 @@
         const baseAngle = Math.atan2(target.y - pl.y, target.x - pl.x);
         const boosted = pl.overloadTimer > 0;
         let spread = state.wave >= 5 ? [-0.075, 0.075] : [0];
+        if (pl.splitTimer > 0) spread = [-0.16, 0, 0.16];
         if (boosted) {
           spread = spread.length === 1 ? [-0.09, 0, 0.09] : [-0.16, -0.075, 0.075, 0.16];
         }
+        const charged = pl.chargeTimer > 0;
         for (const offset of spread) {
           const angle = baseAngle + offset;
           bullets.push({
@@ -4156,7 +4219,8 @@
             vx: Math.cos(angle) * 620,
             vy: Math.sin(angle) * 620,
             radius: boosted ? 4.2 : 3,
-            damage: boosted ? 2 : 1,
+            damage: boosted ? 2 : charged ? 3 : 1,
+            pierce: charged,
             boosted,
             owner: pl.index,
             skin: pl.skin,
@@ -4166,6 +4230,20 @@
         }
         playSound("shoot");
         pl.thrust = Math.min(1, pl.thrust + 0.14);
+      }
+
+      function dash(pl) {
+        if (state.mode !== "playing" || !pl || !pl.alive || pl.dashCharges <= 0 || pl.dashCd > 0) return;
+        pl.dashCharges -= 1;
+        pl.dashCd = 0.8;
+        pl.invulnerable = Math.max(pl.invulnerable, 0.55);
+        const ang = Math.atan2(pl.pointerY - pl.y, pl.pointerX - pl.x);
+        pl.vx += Math.cos(ang) * 620;
+        pl.vy += Math.sin(ang) * 620;
+        spawnBurst(pl.x, pl.y, pl.color, 16, 210);
+        addShockwave(pl.x, pl.y, pl.color, 120, 2);
+        playSound("pulse");
+        updateHud();
       }
 
       function releasePulse(pl) {
@@ -4218,22 +4296,38 @@
         }
 
         enemy.dead = true;
-        const value = enemy.size === "large" ? 260 : enemy.size === "medium" ? 110 : 40;
+        const profile = ENEMY_TYPES[enemy.type] || ENEMY_TYPES.grunt;
+        const isBoss = !!profile.boss;
+        const value = isBoss ? profile.score : (enemy.size === "large" ? 260 : enemy.size === "medium" ? 110 : 40) + (enemy.type !== "grunt" ? 30 : 0);
         const credit = owner === null ? null : (owner || players[0]);
         if (credit) {
           credit.score += value;
           credit.combo = Math.min(9, credit.combo + 1);
           credit.comboTimer = 2.8;
         }
-        const shardCount = enemy.size === "large" ? 5 : enemy.size === "medium" ? 3 : Math.random() > 0.35 ? 1 : 0;
+        const shardCount = isBoss ? profile.shards : enemy.size === "large" ? 5 : enemy.size === "medium" ? 3 : Math.random() > 0.35 ? 1 : 0;
         for (let i = 0; i < shardCount; i += 1) {
           spawnShard(enemy.x + rand(-enemy.radius * 0.4, enemy.radius * 0.4), enemy.y + rand(-enemy.radius * 0.4, enemy.radius * 0.4));
         }
         if (!ARENA.on || !ARENA.joined || ARENA.isHost) maybeDropPowerup(enemy);
-        spawnBurst(enemy.x, enemy.y, enemy.size === "large" ? "#ff6f61" : "#58e6d9", enemy.size === "large" ? 24 : 12, enemy.size === "large" ? 210 : 130);
-        addShockwave(enemy.x, enemy.y, enemy.size === "large" ? "#ff6f61" : "#58e6d9", enemy.radius * 2.7, 2);
+        const burstColor = isBoss ? "#ffc857" : profile.color;
+        spawnBurst(enemy.x, enemy.y, burstColor, isBoss ? 60 : enemy.size === "large" ? 24 : 12, isBoss ? 320 : enemy.size === "large" ? 210 : 130);
+        addShockwave(enemy.x, enemy.y, burstColor, enemy.radius * (isBoss ? 5 : 2.7), isBoss ? 5 : 2);
         addFloater(enemy.x, enemy.y - enemy.radius * 0.55, `+${value}`);
-        state.shake = Math.max(state.shake, enemy.size === "large" ? 7 : 2.5);
+        state.shake = Math.max(state.shake, isBoss ? 18 : enemy.size === "large" ? 7 : 2.5);
+        if (isBoss) {
+          for (let i = 0; i < 4; i += 1) maybeDropPowerup(enemy);
+          const bonus = 2500 * state.wave;
+          let credited = false;
+          for (const pl of players) {
+            if (!pl.alive) continue;
+            pl.score += bonus;
+            pl.shields = Math.min(pl.maxShields, pl.shields + 1);
+            credited = true;
+          }
+          if (credited) showToast(`Boss 已击溃！全员 +${bonus} 分 +1 护盾`);
+          else showToast("Boss 已击溃");
+        }
         playSound("break");
         updateHud();
       }
@@ -4329,6 +4423,9 @@
           if (pl.rapidTimer > 0) pl.rapidTimer = Math.max(0, pl.rapidTimer - dt);
           if (pl.vacuumTimer > 0) pl.vacuumTimer = Math.max(0, pl.vacuumTimer - dt);
           if (pl.overloadTimer > 0) pl.overloadTimer = Math.max(0, pl.overloadTimer - dt);
+          if (pl.splitTimer > 0) pl.splitTimer = Math.max(0, pl.splitTimer - dt);
+          if (pl.chargeTimer > 0) pl.chargeTimer = Math.max(0, pl.chargeTimer - dt);
+          if (pl.dashCd > 0) pl.dashCd = Math.max(0, pl.dashCd - dt);
           if (pl.comboTimer > 0) {
             pl.comboTimer -= dt;
             if (pl.comboTimer <= 0) pl.combo = 0;
@@ -4358,6 +4455,13 @@
               }
             }
             if (urgent) releasePulse(pl);
+            if (pl.dashCharges > 0 && pl.dashCd <= 0) {
+              let danger = false;
+              for (const enemy of enemies) {
+                if (!enemy.dead && distanceSq(pl, enemy) < 70 * 70) { danger = true; break; }
+              }
+              if (danger) dash(pl);
+            }
           }
         }
         if (state.playerCount > 1) separatePlayers();
@@ -4376,6 +4480,13 @@
       function updateEnemies(dt) {
         const slowFactor = state.slowTimer > 0 ? 0.45 : 1;
         for (const enemy of enemies) {
+          const eProfile = ENEMY_TYPES[enemy.type] || ENEMY_TYPES.grunt;
+          if (eProfile.boss) {
+            if (enemy.y >= enemy.radius + 96) {
+              enemy.vy = 0;
+              enemy.vx = Math.sin(state.time * 0.7 + enemy.seed) * 70;
+            }
+          }
           enemy.x += enemy.vx * dt * slowFactor;
           enemy.y += enemy.vy * dt * slowFactor;
           enemy.angle += enemy.spin * dt * slowFactor;
@@ -4386,21 +4497,37 @@
               enemy.x < state.width + enemy.radius &&
               enemy.y > -enemy.radius &&
               enemy.y < state.height + enemy.radius;
-            if (state.wave >= 2 && onScreen && foeBullets.length < 16) {
-              enemy.fireAt = state.time + (enemy.size === "large" ? rand(2.2, 3.2) : rand(2.8, 4.2));
+            const profile = eProfile;
+            const isBoss = !!profile.boss;
+            const phase2 = isBoss && enemy.hp < enemy.maxHp * 0.5;
+            const canShoot = state.wave >= 2 && onScreen && (profile.shoots || enemy.size === "large") && foeBullets.length < 22;
+            if (canShoot) {
+              enemy.fireAt = state.time + (isBoss ? rand(phase2 ? 0.8 : 1.5, phase2 ? 1.4 : 2.2) : enemy.size === "large" ? rand(2.2, 3.2) : rand(2.8, 4.2));
               const tgt = nearPlayer(enemy.x, enemy.y);
               const aim = tgt ? Math.atan2(tgt.y - enemy.y, tgt.x - enemy.x) : rand(0, TAU);
               const shotSpeed = 150 + Math.min(120, state.wave * 9);
-              foeBullets.push({
-                x: enemy.x + Math.cos(aim) * (enemy.radius + 6),
-                y: enemy.y + Math.sin(aim) * (enemy.radius + 6),
-                vx: Math.cos(aim) * shotSpeed,
-                vy: Math.sin(aim) * shotSpeed,
-                radius: 5,
-                life: 8,
-                trail: []
-              });
-              spawnBurst(enemy.x + Math.cos(aim) * enemy.radius, enemy.y + Math.sin(aim) * enemy.radius, "#ff6f61", 4, 90);
+              const bossOffset = phase2 ? state.time * 1.6 : 0;
+              const angles = isBoss
+                ? enemy.type === "cruiser"
+                  ? [-0.22, 0, 0.22]
+                  : enemy.type === "annihilator"
+                    ? Array.from({ length: 8 }, (_, i) => (i / 8) * TAU)
+                    : [-0.34, -0.17, 0, 0.17, 0.34]
+                : [0];
+              const firedAngles = phase2 ? angles.map((a) => a + bossOffset) : angles;
+              for (const spread of firedAngles) {
+                const shotAngle = aim + spread;
+                foeBullets.push({
+                  x: enemy.x + Math.cos(shotAngle) * (enemy.radius + 6),
+                  y: enemy.y + Math.sin(shotAngle) * (enemy.radius + 6),
+                  vx: Math.cos(shotAngle) * shotSpeed,
+                  vy: Math.sin(shotAngle) * shotSpeed,
+                  radius: isBoss ? 7 : 5,
+                  life: 8,
+                  trail: []
+                });
+              }
+              spawnBurst(enemy.x + Math.cos(aim) * enemy.radius, enemy.y + Math.sin(aim) * enemy.radius, "#ff6f61", isBoss ? 10 : 4, 90);
               playSound("foeshoot");
             } else if (!onScreen) {
               enemy.fireAt = state.time + 0.6;
@@ -4487,9 +4614,14 @@
             if (enemy.dead) continue;
             const rr = bullet.radius + enemy.radius * 0.86;
             if (distanceSq(bullet, enemy) < rr * rr) {
-              damageEnemy(enemy, bullet.damage || 1, false, players[bullet.owner] || players[0]);
-              bullet.life = 0;
-              break;
+              let dmg = bullet.damage || 1;
+              const eProfile = ENEMY_TYPES[enemy.type] || ENEMY_TYPES.grunt;
+              if (eProfile.boss) {
+                const coreDist = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
+                if (coreDist < enemy.radius * 0.5) dmg *= 2;
+              }
+              damageEnemy(enemy, dmg, false, players[bullet.owner] || players[0]);
+              if (!bullet.pierce) { bullet.life = 0; break; }
             }
           }
         }
@@ -4569,6 +4701,27 @@
           pl.overloadTimer = 10;
           fx("超载弹头!");
           showToast(`${who}超载弹头 10 秒`);
+        } else if (p.kind === "split") {
+          pl.splitTimer = 9;
+          fx("分裂弹!");
+          showToast(`${who}分裂弹 9 秒`);
+        } else if (p.kind === "dash") {
+          pl.dashCharges = Math.min(3, pl.dashCharges + 1);
+          fx("冲刺充能 +1");
+          showToast(`${who}冲刺充能 +1`);
+        } else if (p.kind === "charge") {
+          pl.chargeTimer = 12;
+          fx("蓄力炮就绪");
+          showToast(`${who}蓄力炮 12 秒`);
+        } else if (p.kind === "heal") {
+          if (pl.shields < pl.maxShields) {
+            pl.shields += 1;
+            fx("护盾修复 +1");
+            showToast(`${who}护盾修复 +1`);
+          } else {
+            pl.score += 200;
+            fx("+200");
+          }
         }
         updateHud();
       }
@@ -4668,6 +4821,12 @@
           state.nextWaveAt = Math.max(13, 22 - state.wave * 0.6);
           applyWaveProgress(state.wave);
           if (ARENA.on) ARENA.lastWaveReward = state.wave;
+          const bossAlive = enemies.some((e) => ENEMY_TYPES[e.type] && ENEMY_TYPES[e.type].boss);
+          if (state.wave >= 5 && state.wave >= state.nextBossWave && !bossAlive) {
+            state.bossWave = state.wave;
+            state.nextBossWave = state.wave + Math.floor(rand(4, 7));
+            spawnBoss();
+          }
           showToast(`WAVE ${String(state.wave).padStart(2, "0")}`);
           addShockwave(state.width * 0.5, state.height * 0.5, "#58e6d9", Math.max(state.width, state.height), 2);
           playSound("wave");
@@ -5002,45 +5161,177 @@
       }
 
       function drawEnemy(enemy) {
+        const profile = ENEMY_TYPES[enemy.type] || ENEMY_TYPES.grunt;
+        const color = enemy.flash > 0 ? "#ffffff" : profile.color;
+        const isBoss = !!profile.boss;
+        const r = enemy.radius;
         ctx.save();
         ctx.translate(enemy.x, enemy.y);
         ctx.rotate(enemy.angle);
-        const color = enemy.flash > 0 ? "#ffffff" : enemy.size === "large" ? "#ff7a6c" : "#78d8ee";
         ctx.shadowColor = color;
-        ctx.shadowBlur = enemy.flash > 0 ? 24 : 13;
-        ctx.beginPath();
-        const points = enemy.size === "large" ? 9 : enemy.size === "medium" ? 7 : 6;
-        for (let i = 0; i < points; i += 1) {
-          const a = (i / points) * TAU;
-          const wobble = 0.78 + Math.sin(enemy.seed + i * 2.17) * 0.13;
-          const r = enemy.radius * wobble;
-          const x = Math.cos(a) * r;
-          const y = Math.sin(a) * r;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+        ctx.shadowBlur = enemy.flash > 0 ? 26 : isBoss ? 24 : 13;
+
+        if (enemy.type === "boss") {
+          ctx.beginPath();
+          const spikes = 10;
+          for (let i = 0; i < spikes * 2; i += 1) {
+            const a = (i / (spikes * 2)) * TAU;
+            const rr = r * (i % 2 ? 1 : 0.7);
+            const x = Math.cos(a) * rr;
+            const y = Math.sin(a) * rr;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = profile.fill;
+          ctx.fill();
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.46, 0, TAU);
+          ctx.fillStyle = "#ffc857";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.2, 0, TAU);
+          ctx.fillStyle = "#fff4d4";
+          ctx.fill();
+        } else if (enemy.type === "drone") {
+        } else if (enemy.type === "cruiser") {
+          ctx.beginPath();
+          for (let i = 0; i < 6; i += 1) {
+            const a = (i / 6) * TAU + Math.PI / 6;
+            const x = Math.cos(a) * r;
+            const y = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = profile.fill;
+          ctx.fill();
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.5, 0, TAU);
+          ctx.fillStyle = "#ffc857";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.22, 0, TAU);
+          ctx.fillStyle = "#fff4d4";
+          ctx.fill();
+        } else if (enemy.type === "annihilator") {
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, TAU);
+          ctx.fillStyle = profile.fill;
+          ctx.fill();
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.62, 0, TAU);
+          ctx.fillStyle = color;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.28, 0, TAU);
+          ctx.fillStyle = "#fff4d4";
+          ctx.fill();
+          for (let i = 0; i < 6; i += 1) {
+            const a = (i / 6) * TAU + state.time * 1.2;
+            const ox = Math.cos(a) * r * 0.82;
+            const oy = Math.sin(a) * r * 0.82;
+            ctx.beginPath();
+            ctx.arc(ox, oy, r * 0.1, 0, TAU);
+            ctx.fillStyle = "#ffc857";
+            ctx.fill();
+          }
+        } else if (enemy.type === "drone") {
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.lineTo(r * 0.88, r * 0.62);
+          ctx.lineTo(-r * 0.88, r * 0.62);
+          ctx.closePath();
+          ctx.fillStyle = profile.fill;
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+        } else if (enemy.type === "brute") {
+          ctx.beginPath();
+          for (let i = 0; i < 6; i += 1) {
+            const a = (i / 6) * TAU;
+            const x = Math.cos(a) * r;
+            const y = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = profile.fill;
+          ctx.fill();
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+        } else if (enemy.type === "turret") {
+          ctx.beginPath();
+          ctx.rect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6);
+          ctx.fillStyle = profile.fill;
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.8, 0);
+          ctx.lineTo(r * 0.8, 0);
+          ctx.moveTo(0, -r * 0.8);
+          ctx.lineTo(0, r * 0.8);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          const points = enemy.size === "large" ? 9 : enemy.size === "medium" ? 7 : 6;
+          for (let i = 0; i < points; i += 1) {
+            const a = (i / points) * TAU;
+            const wobble = 0.78 + Math.sin(enemy.seed + i * 2.17) * 0.13;
+            const rr = r * wobble;
+            const x = Math.cos(a) * rr;
+            const y = Math.sin(a) * rr;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = profile.fill;
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = color;
+          ctx.stroke();
         }
-        ctx.closePath();
-        ctx.fillStyle = enemy.size === "large" ? "rgba(90, 31, 33, 0.82)" : "rgba(25, 67, 78, 0.84)";
-        ctx.fill();
-        ctx.lineWidth = 1.8;
-        ctx.strokeStyle = color;
-        ctx.stroke();
         ctx.shadowBlur = 0;
 
-        ctx.beginPath();
-        ctx.arc(-enemy.radius * 0.14, -enemy.radius * 0.08, enemy.radius * 0.19, 0, TAU);
-        ctx.fillStyle = enemy.size === "large" ? "#ffc857" : "#e9ffff";
-        ctx.globalAlpha = 0.9;
-        ctx.fill();
-        ctx.globalAlpha = 1;
+        if (!isBoss) {
+          ctx.beginPath();
+          ctx.arc(-r * 0.14, -r * 0.08, r * 0.19, 0, TAU);
+          ctx.fillStyle = enemy.size === "large" ? "#ffc857" : "#e9ffff";
+          ctx.globalAlpha = 0.9;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
 
         if (enemy.hp < enemy.maxHp) {
-          const width = enemy.radius * 1.45;
+          if (isBoss) {
+            const pulse = 0.5 + Math.sin(state.time * 6) * 0.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, enemy.radius * (0.5 + pulse * 0.08), 0, TAU);
+            ctx.strokeStyle = hexToRgba("#ffc857", 0.35 + pulse * 0.4);
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
           ctx.rotate(-enemy.angle);
+          const width = r * (isBoss ? 2.1 : 1.45);
+          const barY = isBoss ? -r - 18 : r + 8;
+          const barH = isBoss ? 6 : 3;
           ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
-          ctx.fillRect(-width / 2, enemy.radius + 8, width, 3);
+          ctx.fillRect(-width / 2, barY, width, barH);
           ctx.fillStyle = color;
-          ctx.fillRect(-width / 2, enemy.radius + 8, width * (enemy.hp / enemy.maxHp), 3);
+          ctx.fillRect(-width / 2, barY, width * (enemy.hp / enemy.maxHp), barH);
         }
         ctx.restore();
       }
@@ -5537,6 +5828,17 @@
       canvas.addEventListener("pointerdown", (event) => {
         if (state.mode !== "playing") return;
         if (state.playerCount === 1) {
+          const now = Date.now();
+          if (
+            players[0].dashCharges > 0 &&
+            players[0].dashCd <= 0 &&
+            soloLastTap &&
+            now - soloLastTap.at < 280 &&
+            Math.hypot(event.clientX - soloLastTap.x, event.clientY - soloLastTap.y) < 44
+          ) {
+            dash(players[0]);
+          }
+          soloLastTap = { at: now, x: event.clientX, y: event.clientY };
           const moved = steerPlayer(players[0], event);
           if (moved && event.pointerType !== "touch") releasePulse(players[0]);
           return;
@@ -5594,6 +5896,9 @@
           else if (state.mode === "playing" && state.playerCount === 1) releasePulse(players[0]);
           else if (state.mode === "paused") togglePause(false);
           else if (state.mode === "over") primaryAction();
+        }
+        if (event.code === "ShiftLeft" || event.code === "ShiftRight" || event.code === "KeyJ") {
+          if (state.mode === "playing" && state.playerCount === 1) dash(players[0]);
         }
         if (event.code === "Escape" || event.code === "KeyP") {
           event.preventDefault();
