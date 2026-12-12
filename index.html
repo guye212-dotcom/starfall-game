@@ -1842,7 +1842,7 @@
         <button class="ghost-btn lb-more" id="lb-more" type="button" hidden>
           <span id="lb-more-label">加载更多</span>
         </button>
-        <p class="lb-foot">成绩云端互通；登录账户后战绩绑定账号</p>
+        <p class="lb-foot">成绩云端互通；同一账户或昵称在每个模式只显示最高分</p>
         <button class="ghost-btn" id="lb-close" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           <span>关闭</span>
@@ -2341,7 +2341,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v34";
+      const ARENA_BUILD = "v35";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -3852,6 +3852,49 @@
         skinOpenedFromPause = false;
       }
 
+      function playerIdentityKey(row) {
+        if (!row) return "n:飞行员";
+        const userId = String(row.user_id || "").trim();
+        if (userId) return `u:${userId}`;
+        const name = String(row.name || "飞行员").trim().toLocaleLowerCase("zh-CN") || "飞行员";
+        return `n:${name}`;
+      }
+
+      function normalizeBoardRow(row, fallbackMode = 1) {
+        return {
+          name: String(row && row.name ? row.name : "飞行员").trim().slice(0, 12) || "飞行员",
+          score: Math.max(0, Math.floor(Number(row && row.score) || 0)),
+          wave: Math.max(1, Math.floor(Number(row && row.wave) || 1)),
+          mode: Math.min(7, Math.max(1, Math.floor(Number(row && row.mode) || fallbackMode))),
+          ts: Number(row && row.ts) || 0,
+          user_id: String(row && row.user_id ? row.user_id : "").trim() || null
+        };
+      }
+
+      function rowIsBetter(candidate, current) {
+        if (!current) return true;
+        if (candidate.score !== current.score) return candidate.score > current.score;
+        if (candidate.wave !== current.wave) return candidate.wave > current.wave;
+        return candidate.ts > current.ts;
+      }
+
+      function compactBoardScores(rows) {
+        const best = new Map();
+        for (const raw of Array.isArray(rows) ? rows : []) {
+          const row = normalizeBoardRow(raw, Number(raw && raw.mode) || 1);
+          const key = `${row.mode}|${playerIdentityKey(row)}`;
+          const current = best.get(key);
+          if (rowIsBetter(row, current)) best.set(key, row);
+        }
+        const kept = [];
+        const counts = {};
+        for (const row of [...best.values()].sort((a, b) => b.score - a.score || b.ts - a.ts)) {
+          counts[row.mode] = (counts[row.mode] || 0) + 1;
+          if (counts[row.mode] <= LB_MAX) kept.push(row);
+        }
+        return kept;
+      }
+
       function loadBoard() {
         board.nickname = "";
         board.scores = [];
@@ -3861,15 +3904,9 @@
           if (Array.isArray(saved.scores)) {
             board.scores = saved.scores
               .filter((row) => row && Number.isFinite(Number(row.score)))
-              .map((row) => ({
-                name: typeof row.name === "string" && row.name.trim() ? row.name.trim().slice(0, 12) : "飞行员",
-                score: Math.max(0, Math.floor(Number(row.score))),
-                wave: Math.max(1, Math.floor(Number(row.wave)) || 1),
-                mode: Math.min(7, Math.max(1, Math.floor(Number(row.mode)) || 1)),
-                ts: Number(row.ts) || 0
-              }))
-              .sort((a, b) => b.score - a.score || b.ts - a.ts)
-              .slice(0, 200);
+              .map((row) => normalizeBoardRow(row))
+              .filter(Boolean);
+            board.scores = compactBoardScores(board.scores).slice(0, 200);
           }
         } catch {
           // Corrupt data is ignored; the board starts empty.
@@ -3886,31 +3923,26 @@
       }
 
       function addRunToBoard(score, wave, mode, name) {
-        const row = {
+        const auth = loadAuth();
+        const row = normalizeBoardRow({
           name: String(name || board.nickname.trim() || "飞行员").slice(0, 12),
           score,
           wave,
           mode,
-          ts: Date.now()
-        };
-        board.scores.push(row);
-        board.scores.sort((a, b) => b.score - a.score || b.ts - a.ts);
-        const rank = board.scores.filter((r) => (r.mode || 1) === mode).indexOf(row);
-        const kept = [];
-        const counts = {};
-        for (const item of board.scores) {
-          const m = item.mode || 1;
-          counts[m] = (counts[m] || 0) + 1;
-          if (counts[m] <= LB_MAX) kept.push(item);
-        }
-        board.scores = kept;
-        lastRunTs = rank >= 0 ? row.ts : 0;
+          ts: Date.now(),
+          user_id: auth && auth.user_id ? auth.user_id : null
+        }, mode);
+        board.scores = compactBoardScores([...board.scores, row]);
+        const identity = playerIdentityKey(row);
+        const rankedRows = boardRows(mode);
+        const rank = rankedRows.findIndex((item) => playerIdentityKey(item) === identity);
+        lastRunTs = rank >= 0 && rankedRows[rank].ts === row.ts ? row.ts : 0;
         saveBoard();
-        if (rank >= 0) pushRunToCloud(score, wave, mode, row.name);
+        if (rank >= 0) pushRunToCloud(score, wave, mode, row.name, row.user_id);
         return rank;
       }
 
-      async function pushRunToCloud(score, wave, mode, name) {
+      async function pushRunToCloud(score, wave, mode, name, userId = null) {
         try {
           const token = loadAuth() && loadAuth().access_token;
           await fetch(SB_REST, {
@@ -3926,7 +3958,7 @@
               wave: Math.max(1, Math.floor(wave)),
               mode: mode || 1,
               ts: Date.now(),
-              ...(loadAuth() && loadAuth().user_id ? { user_id: loadAuth().user_id } : {})
+              ...(userId ? { user_id: userId } : {})
             })
           });
           cloudBoardCache[mode] = [];
@@ -3953,15 +3985,8 @@
           const rows = await res.json();
           const clean = Array.isArray(rows) ? rows : [];
           const cached = start === 0 ? [] : (cloudBoardCache[key] || []);
-          const seen = new Set(cached.map((row) => `${row.name}|${row.score}|${row.ts}`));
-          for (const row of clean) {
-            const id = `${row.name}|${row.score}|${row.ts}`;
-            if (!seen.has(id)) {
-              seen.add(id);
-              cached.push(row);
-            }
-          }
-          cloudBoardCache[key] = cached.slice(0, LB_MAX);
+          const normalized = clean.map((row) => normalizeBoardRow(row, key));
+          cloudBoardCache[key] = compactBoardScores([...cached, ...normalized]).slice(0, LB_MAX);
           cloudBoardMeta[key] = {
             loaded: Math.min(LB_MAX, start + clean.length),
             exhausted: clean.length < take || start + clean.length >= LB_MAX
@@ -4033,25 +4058,13 @@
       }
 
       function boardRows(mode) {
-        return board.scores.filter((row) => (row.mode || 1) === mode);
+        return compactBoardScores(board.scores).filter((row) => (row.mode || 1) === mode);
       }
 
       function mergeCloudRows(cloudRows, mode) {
         if (!Array.isArray(cloudRows) || cloudRows.length === 0) return;
-        const seen = new Set(board.scores.map((row) => `${row.name}|${row.score}|${row.ts}`));
-        for (const cloudRow of cloudRows) {
-          const key = `${cloudRow.name}|${cloudRow.score}|${cloudRow.ts}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          board.scores.push({
-            name: String(cloudRow.name || "飞行员").slice(0, 12),
-            score: Math.max(0, Math.floor(Number(cloudRow.score) || 0)),
-            wave: Math.max(1, Math.floor(Number(cloudRow.wave) || 1)),
-            mode: Number(cloudRow.mode) || mode,
-            ts: Number(cloudRow.ts) || 0
-          });
-        }
-        board.scores.sort((a, b) => b.score - a.score || b.ts - a.ts);
+        const normalized = cloudRows.map((row) => normalizeBoardRow(row, mode));
+        board.scores = compactBoardScores([...board.scores, ...normalized]);
       }
 
       function renderBoard() {
