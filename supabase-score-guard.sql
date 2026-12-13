@@ -73,6 +73,7 @@ grant execute on function public.submit_run_secure(text, bigint, integer, intege
 -- Required for the guard to be effective: clients can no longer POST directly
 -- to leaderboard_runs and must go through the validating function.
 revoke insert on public.leaderboard_runs from anon, authenticated;
+revoke insert on public.leaderboard_runs from public;
 
 -- Reads stay public so the leaderboard keeps working.
 grant select on public.leaderboard_runs to anon, authenticated;
