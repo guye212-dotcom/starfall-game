@@ -1462,6 +1462,10 @@
       display: block;
     }
 
+    #game.mobile-play:not(.mobile-stick) .joystick {
+      display: none;
+    }
+
     .joystick {
       position: absolute;
       left: max(18px, env(safe-area-inset-left));
@@ -1600,12 +1604,12 @@
       text-align: center;
     }
 
-    #game.mobile-play.joystick-right .pulse-wrap {
+    #game.mobile-play.mobile-stick.joystick-right .pulse-wrap {
       right: auto;
       left: max(18px, env(safe-area-inset-right));
     }
 
-    #game.mobile-play.joystick-right .mobile-dash {
+    #game.mobile-play.mobile-stick.joystick-right .mobile-dash {
       right: auto;
       left: max(100px, calc(env(safe-area-inset-left) + 92px));
     }
@@ -1613,6 +1617,10 @@
     #game.joystick-editing .mobile-controls {
       display: block;
       z-index: 15;
+    }
+
+    #game.joystick-editing .joystick {
+      display: grid;
     }
 
     #game.joystick-editing .mobile-dash {
@@ -2301,6 +2309,14 @@
         </div>
         <div class="mobile-settings" id="mobile-settings">
           <div class="setting-row">
+            <span>操作方式</span>
+            <div class="setting-segment" id="control-mode">
+              <button class="on" type="button" data-mode="swipe">滑屏</button>
+              <button type="button" data-mode="stick">摇杆</button>
+            </div>
+            <span></span>
+          </div>
+          <div class="setting-row">
             <span>摇杆位置</span>
             <div class="setting-segment" id="joystick-side">
               <button class="on" type="button" data-side="left">左</button>
@@ -2510,7 +2526,7 @@
       const modeBtns = [...document.querySelectorAll(".mode-btn")];
       const lbTabsEl = document.getElementById("lb-tabs");
       const gameEl = document.getElementById("game");
-      const mobilePrefs = { side: "left", opacity: 0.7, clearView: true, x: null, y: null };
+      const mobilePrefs = { mode: "swipe", side: "left", opacity: 0.7, clearView: true, x: null, y: null };
       const arenaScreen = document.getElementById("arena-screen");
       const arenaCodeEl = document.getElementById("arena-code");
       const arenaNameEl = document.getElementById("arena-name");
@@ -2535,6 +2551,7 @@
       const joystickOpacityValueEl = document.getElementById("joystick-opacity-value");
       const joystickAdjustBtn = document.getElementById("joystick-adjust");
       const clearViewInput = document.getElementById("clear-view");
+      const controlModeBtns = [...document.querySelectorAll("#control-mode button")];
 
       const TAU = Math.PI * 2;
       const STORAGE_KEY = "starfall-arcade-v1";
@@ -2902,7 +2919,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v42";
+      const ARENA_BUILD = "v43";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -4287,6 +4304,7 @@
           state.equippedSkin = SKIN_BY_ID.has(saved.skin) ? saved.skin : "star";
           if (!skinIsUnlocked(skinById(state.equippedSkin))) state.equippedSkin = "star";
           const controls = saved.controls || {};
+          mobilePrefs.mode = controls.mode === "stick" ? "stick" : "swipe";
           mobilePrefs.side = controls.side === "right" ? "right" : "left";
           mobilePrefs.opacity = clamp(Number(controls.opacity) || 0.7, 0.3, 1);
           mobilePrefs.clearView = controls.clearView !== false;
@@ -4296,6 +4314,7 @@
           state.best = 0;
           state.bestWave = 1;
           state.equippedSkin = "star";
+          mobilePrefs.mode = "swipe";
           mobilePrefs.side = "left";
           mobilePrefs.opacity = 0.7;
           mobilePrefs.clearView = true;
@@ -4812,13 +4831,15 @@
         const touch = isTouchDevice();
         const portrait = touch && state.viewHeight > state.viewWidth;
         const mobilePlay = touch && !portrait && state.playerCount === 1 && state.mode === "playing";
+        const stickMode = mobilePlay && mobilePrefs.mode === "stick";
         const showRotatePrompt = portrait && !portraitPromptDismissed;
         rotateScreen.classList.toggle("visible", showRotatePrompt);
         rotateScreen.setAttribute("aria-hidden", showRotatePrompt ? "false" : "true");
         gameEl.classList.toggle("touch-device", touch);
         gameEl.classList.toggle("mobile-play", mobilePlay);
+        gameEl.classList.toggle("mobile-stick", stickMode);
         mobileControlsEl.setAttribute("aria-hidden", mobilePlay ? "false" : "true");
-        if (!mobilePlay) releaseJoystick();
+        if (!stickMode) releaseJoystick();
       }
 
       function applyMobilePreferences() {
@@ -4837,6 +4858,7 @@
         joystickEl.style.opacity = String(mobilePrefs.opacity);
         gameEl.classList.toggle("joystick-right", side === "right");
         gameEl.classList.toggle("clear-view", mobilePrefs.clearView);
+        controlModeBtns.forEach((btn) => btn.classList.toggle("on", btn.dataset.mode === mobilePrefs.mode));
         joystickSideBtns.forEach((btn) => btn.classList.toggle("on", btn.dataset.side === side));
         joystickOpacityInput.value = String(Math.round(mobilePrefs.opacity * 100));
         joystickOpacityValueEl.textContent = `${Math.round(mobilePrefs.opacity * 100)}%`;
@@ -6554,16 +6576,18 @@
 
       function updatePlayers(dt) {
         const autoPulse = state.playerCount > 1;
+        const touchSteering = isTouchDevice();
         for (const pl of players) {
           if (!pl.alive) continue;
           const usingJoystick = pl.joystickActive && state.playerCount === 1;
-          const follow = usingJoystick ? 0 : pl.pointerActive ? 12.5 : 4;
+          const follow = usingJoystick ? 0 : pl.pointerActive ? (touchSteering ? 18 : 12.5) : 4;
           const dx = pl.pointerX - pl.x;
           const dy = pl.pointerY - pl.y;
           const joystickSpeed = clamp(Math.min(state.width, state.height) * 1.75, 460, 740);
           const targetVx = usingJoystick ? pl.joystickX * joystickSpeed : dx * follow;
           const targetVy = usingJoystick ? pl.joystickY * joystickSpeed : dy * follow;
-          const smoothing = 1 - Math.exp(-dt * (usingJoystick ? 28 : 13));
+          const activeFollowSmoothing = pl.pointerActive && touchSteering ? 18 : 13;
+          const smoothing = 1 - Math.exp(-dt * (usingJoystick ? 28 : activeFollowSmoothing));
           pl.vx += (targetVx - pl.vx) * smoothing;
           pl.vy += (targetVy - pl.vy) * smoothing;
           pl.x += pl.vx * dt;
@@ -8884,7 +8908,7 @@
 
       canvas.addEventListener("pointermove", (event) => {
         if (state.mode !== "playing") return;
-        if (gameEl.classList.contains("mobile-play")) return;
+        if (gameEl.classList.contains("mobile-stick")) return;
         if (state.playerCount === 1) {
           steerPlayer(players[0], event);
           return;
@@ -8896,7 +8920,7 @@
 
       canvas.addEventListener("pointerdown", (event) => {
         if (state.mode !== "playing") return;
-        if (gameEl.classList.contains("mobile-play")) return;
+        if (gameEl.classList.contains("mobile-stick")) return;
         if (state.playerCount === 1) {
           const now = Date.now();
           if (
@@ -9067,6 +9091,15 @@
           saveRecord();
         });
       });
+      controlModeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          mobilePrefs.mode = btn.dataset.mode === "stick" ? "stick" : "swipe";
+          if (mobilePrefs.mode === "swipe" && joystickEditing) setJoystickEditing(false);
+          applyMobilePreferences();
+          syncMobileLayout();
+          saveRecord();
+        });
+      });
       joystickOpacityInput.addEventListener("input", () => {
         mobilePrefs.opacity = clamp(Number(joystickOpacityInput.value) / 100, 0.3, 1);
         applyMobilePreferences();
@@ -9077,7 +9110,15 @@
         applyMobilePreferences();
         saveRecord();
       });
-      joystickAdjustBtn.addEventListener("click", () => setJoystickEditing(!joystickEditing));
+      joystickAdjustBtn.addEventListener("click", () => {
+        if (!joystickEditing && mobilePrefs.mode === "swipe") {
+          mobilePrefs.mode = "stick";
+          applyMobilePreferences();
+          syncMobileLayout();
+          saveRecord();
+        }
+        setJoystickEditing(!joystickEditing);
+      });
       soundBtn.addEventListener("click", () => {
         state.muted = !state.muted;
         updateSoundIcon();
