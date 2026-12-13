@@ -3263,7 +3263,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v45";
+      const ARENA_BUILD = "v46";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -6095,7 +6095,7 @@
       }
 
       const POWERUPS = {
-        shield: { color: "#ffc857", weight: 30 },
+        shield: { color: "#ffc857", weight: 48 },
         rapid: { color: "#ff9f43", weight: 25 },
         slow: { color: "#5ab9ff", weight: 20 },
         vacuum: { color: "#b78cff", weight: 25 },
@@ -6210,13 +6210,17 @@
       }
 
       function chooseCommonPowerup() {
+        // shield-drop-v46: raise shield odds, with a stronger low-shield rescue roll.
         const anyHurt = players.some((pl) => pl.alive && pl.shields < pl.maxShields);
-        const kinds = COMMON_POWERUPS.filter((k) => k !== "shield" || anyHurt);
-        const total = kinds.reduce((sum, k) => sum + POWERUPS[k].weight, 0);
+        const critical = players.some((pl) => pl.alive && pl.shields <= 1);
+        const shieldWeight = critical ? 96 : anyHurt ? 48 : 0;
+        const kinds = COMMON_POWERUPS.filter((k) => k !== "shield" || shieldWeight > 0);
+        const weightOf = (k) => (k === "shield" ? shieldWeight : POWERUPS[k].weight);
+        const total = kinds.reduce((sum, k) => sum + weightOf(k), 0);
         let roll = Math.random() * total;
         let kind = kinds[kinds.length - 1];
         for (const k of kinds) {
-          roll -= POWERUPS[k].weight;
+          roll -= weightOf(k);
           if (roll <= 0) {
             kind = k;
             break;
