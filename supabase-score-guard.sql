@@ -75,6 +75,10 @@ grant execute on function public.submit_run_secure(text, bigint, integer, intege
 revoke insert on public.leaderboard_runs from anon, authenticated;
 revoke insert on public.leaderboard_runs from public;
 
+-- Remove legacy RLS policies that still allow direct inserts.
+drop policy if exists anon_insert_runs on public.leaderboard_runs;
+drop policy if exists user_insert_runs on public.leaderboard_runs;
+
 -- Reads stay public so the leaderboard keeps working.
 grant select on public.leaderboard_runs to anon, authenticated;
 
