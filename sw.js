@@ -1,7 +1,7 @@
-const CACHE = "starfall-v46";
+const CACHE = "starfall-v47";
 const CORE = [
   "./",
-  "./index.html?v=46",
+  "./index.html?v=47",
   "./manifest.webmanifest",
   "./icon.svg"
 ];
@@ -36,13 +36,13 @@ self.addEventListener("fetch", (event) => {
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put("./index.html?v=46", copy));
+            caches.open(CACHE).then((cache) => cache.put("./index.html?v=47", copy));
           }
           return response;
         })
         .catch(async () => {
           const cache = await caches.open(CACHE);
-          return (await cache.match("./index.html?v=46")) || (await cache.match("./")) || Response.error();
+          return (await cache.match("./index.html?v=47")) || (await cache.match("./")) || Response.error();
         })
     );
     return;
