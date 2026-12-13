@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071018">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>星潮 STARFALL</title>
   <style>
     :root {
@@ -2893,6 +2897,8 @@
       const LB_KEY = "starfall-leaderboard-v1";
       const LB_MAX = 1000;
       const LB_PAGE = 100;
+      const CLOUD_PUSH_COOLDOWN_MS = 2500;
+      const lastCloudPushByKey = new Map();
       const MP_COUNT_KEY = "starfall-player-count";
       const board = { nickname: "", scores: [] };
       let lastRunTs = 0;
@@ -2921,8 +2927,11 @@
         nextBossWave: 5,
         bossSpawnCount: 0,
         lowFx: false,
+        ultraLowFx: false,
         slowFrames: 0,
         smoothFrames: 0,
+        ultraSlowFrames: 0,
+        runStartedAt: 0,
         runStats: makeRunStats(),
         playerCount: 1,
         equippedSkin: "star",
@@ -3254,7 +3263,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v44";
+      const ARENA_BUILD = "v45";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -4857,7 +4866,40 @@
         }
       }
 
+      function runScoreCap(score, wave, mode) {
+        // score-validation-v45: reject impossible client-submitted runs.
+        const cleanWave = clamp(Math.floor(Number(wave) || 1), 1, 9999);
+        const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
+        const stats = state.runStats || {};
+        const kills = clamp(Math.floor(Number(stats.kills) || 0), 0, 100000);
+        const bossDamage = clamp(Math.floor(Number(stats.bossDamage) || 0), 0, 10000000);
+        const elapsed = state.runStartedAt > 0
+          ? clamp((Date.now() - state.runStartedAt) / 1000, 0, 7200)
+          : 7200;
+        const modeFactor = mode === 7 ? 1.2 : 1;
+        const cap = Math.max(
+          80000,
+          cleanWave * 30000 * modeFactor,
+          kills * 9000 * modeFactor,
+          bossDamage * 18 * modeFactor,
+          elapsed * 1800 * modeFactor
+        );
+        return Math.min(Math.ceil(cap), 12000000);
+      }
+
+      function validRunScore(score, wave, mode) {
+        const cleanScore = Math.floor(Number(score));
+        const cleanWave = Math.floor(Number(wave));
+        if (!Number.isFinite(cleanScore) || cleanScore < 0) return false;
+        if (!Number.isFinite(cleanWave) || cleanWave < 1 || cleanWave > 9999) return false;
+        return cleanScore <= runScoreCap(cleanScore, cleanWave, mode);
+      }
+
       function addRunToBoard(score, wave, mode, name) {
+        if (!validRunScore(score, wave, mode)) {
+          showToast("本局分数异常，未计入排行榜", 2, 2400);
+          return -1;
+        }
         const auth = loadAuth();
         const row = normalizeBoardRow({
           name: String(name || board.nickname.trim() || "飞行员").slice(0, 12),
@@ -4873,11 +4915,19 @@
         const rank = rankedRows.findIndex((item) => playerIdentityKey(item) === identity);
         lastRunTs = rank >= 0 && rankedRows[rank].ts === row.ts ? row.ts : 0;
         saveBoard();
-        if (rank >= 0) pushRunToCloud(score, wave, mode, row.name, row.user_id);
+        if (rank >= 0) pushRunToCloud(score, wave, mode, row.name, row.user_id, row.ts);
         return rank;
       }
 
-      async function pushRunToCloud(score, wave, mode, name, userId = null) {
+      async function pushRunToCloud(score, wave, mode, name, userId = null, runTs = Date.now()) {
+        if (!validRunScore(score, wave, mode)) return;
+        const cleanScore = clamp(Math.floor(Number(score) || 0), 0, runScoreCap(score, wave, mode));
+        const cleanWave = clamp(Math.floor(Number(wave) || 1), 1, 9999);
+        const cleanName = String(name || "飞行员").slice(0, 12);
+        const pushKey = `${mode || 1}|${userId ? `u:${userId}` : `g:${cleanName.toLowerCase()}`}`;
+        const now = Date.now();
+        if (now - (lastCloudPushByKey.get(pushKey) || 0) < CLOUD_PUSH_COOLDOWN_MS) return;
+        lastCloudPushByKey.set(pushKey, now);
         try {
           const token = loadAuth() && loadAuth().access_token;
           await fetch(SB_REST, {
@@ -4888,11 +4938,11 @@
               Prefer: "resolution=merge-duplicates"
             },
             body: JSON.stringify({
-              name: String(name || "飞行员").slice(0, 12),
-              score: Math.max(0, Math.floor(score)),
-              wave: Math.max(1, Math.floor(wave)),
+              name: cleanName,
+              score: cleanScore,
+              wave: cleanWave,
               mode: mode || 1,
-              ts: Date.now(),
+              ts: clamp(Math.floor(Number(runTs) || now), 0, now + 1000),
               ...(userId ? { user_id: userId } : {})
             })
           });
@@ -5273,7 +5323,8 @@
 
       function resize() {
         const rect = canvas.getBoundingClientRect();
-        state.dpr = Math.min(2, window.devicePixelRatio || 1);
+        const dprCap = state.ultraLowFx ? 1 : state.lowFx ? 1.25 : 2;
+        state.dpr = Math.min(dprCap, window.devicePixelRatio || 1);
         state.viewWidth = rect.width;
         state.viewHeight = rect.height;
         if (ARENA.on && ARENA.roundSize) {
@@ -5312,8 +5363,10 @@
       }
 
       function makeStarfield() {
-        const count = Math.round((state.width * state.height) / 5200);
-        stars = Array.from({ length: Math.min(260, count) }, () => {
+        const divisor = state.ultraLowFx ? 14000 : state.lowFx ? 8200 : 5200;
+        const maxStars = state.ultraLowFx ? 90 : state.lowFx ? 150 : 260;
+        const count = Math.round((state.width * state.height) / divisor);
+        stars = Array.from({ length: Math.min(maxStars, count) }, () => {
           const layer = Math.random();
           return {
             x: Math.random() * state.width,
@@ -5324,7 +5377,8 @@
             twinkle: rand(0, TAU)
           };
         });
-        dust = Array.from({ length: 34 }, () => ({
+        const dustCount = state.ultraLowFx ? 10 : state.lowFx ? 20 : 34;
+        dust = Array.from({ length: dustCount }, () => ({
           x: Math.random() * state.width,
           y: Math.random() * state.height,
           r: rand(16, 54),
@@ -5355,6 +5409,7 @@
         state.nextBossWave = 5;
         state.bossSpawnCount = 0;
         state.runStats = makeRunStats();
+        state.runStartedAt = Date.now();
         runSummaryEl.hidden = true;
         runSummaryEl.textContent = "";
         skillHudSig = "";
@@ -6273,8 +6328,10 @@
       }
 
       function spawnBurst(x, y, color, count = 10, speed = 130) {
-        const budget = state.lowFx ? Math.ceil(count * 0.42) : count;
-        const available = Math.max(0, (state.lowFx ? 220 : 420) - particles.length);
+        const qualityScale = state.ultraLowFx ? 0.18 : state.lowFx ? 0.42 : 1;
+        const particleCap = state.ultraLowFx ? 120 : state.lowFx ? 220 : 420;
+        const budget = Math.ceil(count * qualityScale);
+        const available = Math.max(0, particleCap - particles.length);
         const actual = Math.min(budget, available);
         for (let i = 0; i < actual; i += 1) {
           const angle = rand(0, TAU);
@@ -7116,7 +7173,7 @@
         const slowFactor = (state.slowTimer > 0 ? 0.45 : 1) * (state.frostTimer > 0 ? 0.65 : 1);
         for (const shot of foeBullets) {
           shot.trail.unshift({ x: shot.x, y: shot.y });
-          const trailLimit = state.lowFx ? 2 : 5;
+          const trailLimit = state.ultraLowFx ? 1 : state.lowFx ? 2 : 5;
           while (shot.trail.length > trailLimit) shot.trail.pop();
           if (shot.spin) {
             const c = Math.cos(shot.spin * dt);
@@ -7176,7 +7233,7 @@
       function updateBullets(dt) {
         for (const bullet of bullets) {
           bullet.trail.unshift({ x: bullet.x, y: bullet.y });
-          const trailLimit = state.lowFx ? 2 : 5;
+          const trailLimit = state.ultraLowFx ? 1 : state.lowFx ? 2 : 5;
           while (bullet.trail.length > trailLimit) bullet.trail.pop();
           bullet.x += bullet.vx * dt;
           bullet.y += bullet.vy * dt;
@@ -9093,8 +9150,9 @@
         );
         drawBackground();
         ctx.save();
-        const shakeX = state.shake > 0.1 ? rand(-state.shake, state.shake) : 0;
-        const shakeY = state.shake > 0.1 ? rand(-state.shake, state.shake) : 0;
+        const shakeScale = state.ultraLowFx ? 0.35 : state.lowFx ? 0.65 : 1;
+        const shakeX = state.shake > 0.1 ? rand(-state.shake, state.shake) * shakeScale : 0;
+        const shakeY = state.shake > 0.1 ? rand(-state.shake, state.shake) * shakeScale : 0;
         ctx.translate(shakeX, shakeY);
         const arenaNow = Date.now();
         arenaSmoothPeers(arenaNow);
@@ -9155,28 +9213,55 @@
       }
 
       function trackVisualQuality(rawDt) {
+        // auto-performance-v45: two-step quality fallback with dynamic render scale.
         if (rawDt <= 0 || rawDt > 0.25) return;
-        if (rawDt > 0.045) {
+        if (rawDt > 0.06) {
+          state.ultraSlowFrames += 1;
           state.slowFrames += 1;
           state.smoothFrames = Math.max(0, state.smoothFrames - 2);
         } else if (rawDt < 0.027) {
           state.smoothFrames += 1;
           state.slowFrames = Math.max(0, state.slowFrames - 1);
+          state.ultraSlowFrames = Math.max(0, state.ultraSlowFrames - 1);
         } else {
           state.slowFrames = Math.max(0, state.slowFrames - 1);
+          state.ultraSlowFrames = Math.max(0, state.ultraSlowFrames - 1);
           state.smoothFrames = Math.max(0, state.smoothFrames - 1);
         }
-        if (!state.lowFx && state.slowFrames >= 45) {
+        let changed = false;
+        if (!state.lowFx && state.slowFrames >= 36) {
           state.lowFx = true;
-          state.smoothFrames = 0;
-        } else if (state.lowFx && state.smoothFrames >= 240) {
+          changed = true;
+        }
+        if (state.lowFx && state.ultraSlowFrames >= 36) {
+          state.ultraLowFx = true;
+          changed = true;
+        }
+        if (state.ultraLowFx && state.smoothFrames >= 600) {
+          state.ultraLowFx = false;
+          changed = true;
+        } else if (!state.ultraLowFx && state.lowFx && state.smoothFrames >= 300) {
           state.lowFx = false;
+          changed = true;
+        }
+        if (changed) {
           state.slowFrames = 0;
+          state.ultraSlowFrames = 0;
+          state.smoothFrames = 0;
+          const dprCap = state.ultraLowFx ? 1 : state.lowFx ? 1.25 : 2;
+          const nextDpr = Math.min(dprCap, window.devicePixelRatio || 1);
+          if (Math.abs(nextDpr - state.dpr) > 0.01) {
+            const rect = canvas.getBoundingClientRect();
+            state.dpr = nextDpr;
+            canvas.width = Math.round(rect.width * state.dpr);
+            canvas.height = Math.round(rect.height * state.dpr);
+          }
+          makeStarfield();
         }
       }
 
       function glowBlur(value) {
-        return state.lowFx ? 0 : value;
+        return state.lowFx || state.ultraLowFx ? 0 : value;
       }
 
       function loop(now) {
@@ -9627,6 +9712,12 @@
         if (hashRoom) showArena(hashRoom.toUpperCase());
       } catch {
         // No invite hash.
+      }
+      if ("serviceWorker" in navigator && location.protocol !== "file:") {
+        // pwa-v45: installable offline shell.
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
       }
     })();
   </script>
