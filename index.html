@@ -1478,6 +1478,7 @@
       position: relative;
       width: 126px;
       height: 126px;
+      transform: translate(var(--stick-origin-x, 0px), var(--stick-origin-y, 0px));
       border: 1px solid rgba(88, 230, 217, 0.34);
       border-radius: 50%;
       background:
@@ -2387,6 +2388,8 @@
 
       let soloLastTap = null;
       let joystickPointerId = null;
+      let joystickOriginX = 0;
+      let joystickOriginY = 0;
       let portraitPromptDismissed = false;
 
       const PLAYER_TINTS = ["#58e6d9", "#ffc857", "#ff6f61", "#5ab9ff", "#b78cff", "#7dedad"];
@@ -2701,7 +2704,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v40";
+      const ARENA_BUILD = "v41";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -4545,8 +4548,12 @@
           }
         }
         joystickPointerId = null;
+        joystickOriginX = 0;
+        joystickOriginY = 0;
         joystickEl.classList.remove("active");
         joystickKnobEl.style.transform = "translate(0px, 0px)";
+        joystickEl.style.setProperty("--stick-origin-x", "0px");
+        joystickEl.style.setProperty("--stick-origin-y", "0px");
         const pl = players[0];
         if (pl) {
           pl.joystickActive = false;
@@ -4566,9 +4573,9 @@
         const rect = joystickEl.getBoundingClientRect();
         const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
-        const maxOffset = Math.max(28, Math.min(rect.width, rect.height) * 0.32);
-        let dx = event.clientX - centerX;
-        let dy = event.clientY - centerY;
+        const maxOffset = Math.max(32, Math.min(rect.width, rect.height) * 0.36);
+        let dx = event.clientX - centerX - joystickOriginX;
+        let dy = event.clientY - centerY - joystickOriginY;
         const distance = Math.hypot(dx, dy);
         const directionX = distance > 0 ? dx / distance : 0;
         const directionY = distance > 0 ? dy / distance : 0;
@@ -4577,10 +4584,11 @@
           dy = directionY * maxOffset;
         }
         const magnitude = Math.min(1, distance / maxOffset);
-        const deadZone = magnitude < 0.12 ? 0 : magnitude;
+        const normalized = magnitude < 0.08 ? 0 : Math.min(1, (magnitude - 0.08) / 0.92);
+        const curved = Math.pow(normalized, 0.72);
         pl.joystickActive = true;
-        pl.joystickX = directionX * deadZone;
-        pl.joystickY = directionY * deadZone;
+        pl.joystickX = directionX * curved;
+        pl.joystickY = directionY * curved;
         pl.pointerActive = false;
         pl.pointerX = pl.x;
         pl.pointerY = pl.y;
@@ -6280,10 +6288,10 @@
           const follow = usingJoystick ? 0 : pl.pointerActive ? 12.5 : 4;
           const dx = pl.pointerX - pl.x;
           const dy = pl.pointerY - pl.y;
-          const joystickSpeed = Math.min(510, Math.max(300, Math.min(state.width, state.height) * 1.18));
+          const joystickSpeed = clamp(Math.min(state.width, state.height) * 1.75, 460, 740);
           const targetVx = usingJoystick ? pl.joystickX * joystickSpeed : dx * follow;
           const targetVy = usingJoystick ? pl.joystickY * joystickSpeed : dy * follow;
-          const smoothing = 1 - Math.exp(-dt * (usingJoystick ? 18 : 13));
+          const smoothing = 1 - Math.exp(-dt * (usingJoystick ? 28 : 13));
           pl.vx += (targetVx - pl.vx) * smoothing;
           pl.vy += (targetVy - pl.vy) * smoothing;
           pl.x += pl.vx * dt;
@@ -8723,6 +8731,11 @@
         if (!gameEl.classList.contains("mobile-play") || joystickPointerId !== null) return;
         event.preventDefault();
         joystickPointerId = event.pointerId;
+        const rect = joystickEl.getBoundingClientRect();
+        joystickOriginX = clamp(event.clientX - (rect.left + rect.width / 2), -44, 44);
+        joystickOriginY = clamp(event.clientY - (rect.top + rect.height / 2), -44, 44);
+        joystickEl.style.setProperty("--stick-origin-x", `${joystickOriginX.toFixed(1)}px`);
+        joystickEl.style.setProperty("--stick-origin-y", `${joystickOriginY.toFixed(1)}px`);
         if (typeof joystickEl.setPointerCapture === "function") {
           try {
             joystickEl.setPointerCapture(event.pointerId);
