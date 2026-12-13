@@ -1450,6 +1450,240 @@
       display: none;
     }
 
+    .mobile-controls {
+      position: absolute;
+      inset: 0;
+      z-index: 7;
+      display: none;
+      pointer-events: none;
+    }
+
+    #game.mobile-play .mobile-controls {
+      display: block;
+    }
+
+    .joystick {
+      position: absolute;
+      left: max(18px, env(safe-area-inset-left));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: 148px;
+      height: 148px;
+      display: grid;
+      place-items: center;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .joystick-ring {
+      position: relative;
+      width: 126px;
+      height: 126px;
+      border: 1px solid rgba(88, 230, 217, 0.34);
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, rgba(88, 230, 217, 0.08), transparent 58%),
+        rgba(5, 20, 29, 0.56);
+      box-shadow:
+        inset 0 0 28px rgba(88, 230, 217, 0.08),
+        0 12px 34px rgba(0, 0, 0, 0.24);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .joystick-ring::before,
+    .joystick-ring::after {
+      content: "";
+      position: absolute;
+      background: rgba(159, 232, 255, 0.15);
+      pointer-events: none;
+    }
+
+    .joystick-ring::before {
+      left: 50%;
+      top: 15px;
+      bottom: 15px;
+      width: 1px;
+    }
+
+    .joystick-ring::after {
+      top: 50%;
+      left: 15px;
+      right: 15px;
+      height: 1px;
+    }
+
+    .joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 54px;
+      height: 54px;
+      margin: -27px 0 0 -27px;
+      border: 1px solid rgba(255, 200, 87, 0.58);
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 42% 35%, rgba(255, 255, 255, 0.15), transparent 30%),
+        linear-gradient(145deg, rgba(31, 74, 84, 0.96), rgba(8, 29, 39, 0.96));
+      box-shadow:
+        0 0 20px rgba(255, 200, 87, 0.14),
+        inset 0 0 16px rgba(88, 230, 217, 0.1);
+      pointer-events: none;
+      transition: transform 100ms ease-out;
+    }
+
+    .joystick.active .joystick-knob {
+      transition: none;
+    }
+
+    .joystick-label {
+      position: absolute;
+      bottom: -1px;
+      padding: 2px 8px;
+      border: 1px solid rgba(88, 230, 217, 0.2);
+      border-radius: 999px;
+      background: rgba(5, 20, 29, 0.86);
+      color: var(--cyan);
+      font-size: 10px;
+      font-weight: 720;
+      line-height: 1.25;
+      letter-spacing: 0.08em;
+    }
+
+    .mobile-dash {
+      position: absolute;
+      right: max(100px, calc(env(safe-area-inset-right) + 92px));
+      bottom: max(24px, calc(env(safe-area-inset-bottom) + 18px));
+      width: 56px;
+      height: 56px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid rgba(90, 185, 255, 0.4);
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 38%, rgba(90, 185, 255, 0.18), transparent 58%),
+        rgba(9, 27, 38, 0.86);
+      color: var(--blue);
+      pointer-events: auto;
+      touch-action: none;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
+    }
+
+    .mobile-dash svg {
+      width: 23px;
+      height: 23px;
+    }
+
+    .mobile-dash:active {
+      transform: scale(0.94);
+    }
+
+    .mobile-dash:disabled {
+      opacity: 0.36;
+    }
+
+    .dash-count {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 21px;
+      height: 21px;
+      padding: 0 5px;
+      border: 1px solid rgba(90, 185, 255, 0.45);
+      border-radius: 999px;
+      background: #0a1d2a;
+      color: #dff7ff;
+      font-size: 11px;
+      font-weight: 760;
+      line-height: 19px;
+      text-align: center;
+    }
+
+    #game.mobile-play .bottom {
+      justify-content: center;
+    }
+
+    #game.mobile-play .shield-panel {
+      min-width: 126px;
+    }
+
+    #game.mobile-play .pulse-wrap {
+      position: absolute;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+    }
+
+    .rotate-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      place-items: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(30, 91, 108, 0.28), transparent 42%),
+        rgba(3, 10, 16, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .rotate-screen.visible {
+      display: grid;
+    }
+
+    .rotate-card {
+      width: min(320px, 100%);
+      padding: 28px 22px;
+      border: 1px solid rgba(129, 225, 238, 0.24);
+      border-radius: 8px;
+      background: linear-gradient(145deg, rgba(15, 40, 52, 0.98), rgba(5, 18, 26, 0.98));
+      text-align: center;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+    }
+
+    .rotate-icon {
+      width: 76px;
+      height: 76px;
+      margin: 0 auto 18px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(88, 230, 217, 0.3);
+      border-radius: 50%;
+      color: var(--cyan);
+      background: rgba(88, 230, 217, 0.06);
+    }
+
+    .rotate-icon svg {
+      width: 38px;
+      height: 38px;
+    }
+
+    .rotate-title {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 25px;
+      line-height: 1.15;
+      font-weight: 760;
+    }
+
+    .rotate-subtitle {
+      display: block;
+      margin-bottom: 20px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .rotate-btn {
+      min-height: 44px;
+      padding: 0 22px;
+      border: 1px solid rgba(255, 200, 87, 0.42);
+      border-radius: 8px;
+      background: rgba(255, 200, 87, 0.12);
+      color: var(--gold);
+      font-weight: 750;
+    }
+
     @media (max-width: 720px) {
       .hud {
         padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
@@ -1551,6 +1785,73 @@
 
       .pulse-key-touch {
         display: block;
+      }
+    }
+
+    @media (orientation: landscape) and (pointer: coarse) {
+      .screen {
+        padding: 10px 18px;
+      }
+
+      .screen-card {
+        width: min(620px, 100%);
+        max-height: calc(100vh - 20px);
+        max-height: calc(100dvh - 20px);
+        padding: 20px 24px;
+      }
+
+      #game.mobile-play .hud {
+        padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+          max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      }
+
+      #game.mobile-play .brand-mark {
+        width: 30px;
+        height: 30px;
+      }
+
+      #game.mobile-play .brand-name {
+        font-size: 17px;
+      }
+
+      #game.mobile-play .brand-sub {
+        display: none;
+      }
+
+      #game.mobile-play .metrics {
+        gap: 5px;
+      }
+
+      #game.mobile-play .metric {
+        min-width: 68px;
+        padding: 7px 8px 8px;
+      }
+
+      #game.mobile-play .metric-value {
+        font-size: 15px;
+      }
+
+      #game.mobile-play .icon-btn {
+        width: 36px;
+        height: 36px;
+      }
+
+      #game.mobile-play .pulse-btn {
+        width: 68px;
+        height: 68px;
+      }
+
+      #game.mobile-play .shield-panel {
+        min-width: 116px;
+        padding: 9px 10px;
+      }
+
+      #game.mobile-play .shield-pip {
+        width: 24px;
+      }
+
+      #game.mobile-play .toast {
+        top: 70px;
       }
     }
 
@@ -1668,6 +1969,36 @@
           <span class="pulse-key pulse-key-desktop">SPACE</span>
           <span class="pulse-key pulse-key-touch">大招</span>
         </div>
+      </div>
+    </div>
+
+    <div class="mobile-controls" id="mobile-controls" aria-hidden="true">
+      <div class="joystick" id="joystick" role="group" aria-label="移动摇杆">
+        <div class="joystick-ring">
+          <span class="joystick-knob" id="joystick-knob"></span>
+        </div>
+        <span class="joystick-label">移动</span>
+      </div>
+      <button class="mobile-dash" id="dash-btn" type="button" aria-label="冲刺">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z"/>
+        </svg>
+        <span class="dash-count" id="dash-count">0</span>
+      </button>
+    </div>
+
+    <div class="rotate-screen" id="rotate-screen" aria-hidden="true">
+      <div class="rotate-card">
+        <div class="rotate-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="7" y="2.5" width="10" height="19" rx="2"/>
+            <path d="M9 18.5h6"/>
+            <path d="M3.5 8a8.5 8.5 0 0 1 2-3M3.5 8V4.5M3.5 8H7"/>
+          </svg>
+        </div>
+        <strong class="rotate-title">请横屏游玩</strong>
+        <span class="rotate-subtitle">横屏后使用左侧摇杆移动</span>
+        <button class="rotate-btn" id="rotate-btn" type="button">进入横屏</button>
       </div>
     </div>
 
@@ -1983,6 +2314,13 @@
       const arenaCountEl = document.getElementById("arena-count");
       const countNumEl = document.getElementById("count-num");
       const arenaBuildEl = document.getElementById("arena-build");
+      const mobileControlsEl = document.getElementById("mobile-controls");
+      const joystickEl = document.getElementById("joystick");
+      const joystickKnobEl = document.getElementById("joystick-knob");
+      const dashBtn = document.getElementById("dash-btn");
+      const dashCountEl = document.getElementById("dash-count");
+      const rotateScreen = document.getElementById("rotate-screen");
+      const rotateBtn = document.getElementById("rotate-btn");
 
       const TAU = Math.PI * 2;
       const STORAGE_KEY = "starfall-arcade-v1";
@@ -2031,6 +2369,7 @@
       };
 
       let soloLastTap = null;
+      let joystickPointerId = null;
 
       const PLAYER_TINTS = ["#58e6d9", "#ffc857", "#ff6f61", "#5ab9ff", "#b78cff", "#7dedad"];
       const SKINS = [
@@ -2286,7 +2625,10 @@
           pointerActive: false,
           pointerX: 0,
           pointerY: 0,
-          pointerId: null
+          pointerId: null,
+          joystickActive: false,
+          joystickX: 0,
+          joystickY: 0
         };
       }
 
@@ -2341,7 +2683,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v38";
+      const ARENA_BUILD = "v39";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -3625,6 +3967,7 @@
         state.last = performance.now();
         stopBossMusic();
         syncBackgroundMusic();
+        syncMobileLayout();
         draw();
       }
 
@@ -4169,6 +4512,94 @@
         return dx * dx + dy * dy;
       }
 
+      function isTouchDevice() {
+        const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+        return coarse || Number(navigator.maxTouchPoints) > 0;
+      }
+
+      function releaseJoystick(event) {
+        if (event && joystickPointerId !== null && event.pointerId !== joystickPointerId) return;
+        if (joystickPointerId !== null && typeof joystickEl.releasePointerCapture === "function") {
+          try {
+            joystickEl.releasePointerCapture(joystickPointerId);
+          } catch {
+            // The pointer may already be captured by another element.
+          }
+        }
+        joystickPointerId = null;
+        joystickEl.classList.remove("active");
+        joystickKnobEl.style.transform = "translate(0px, 0px)";
+        const pl = players[0];
+        if (pl) {
+          pl.joystickActive = false;
+          pl.joystickX = 0;
+          pl.joystickY = 0;
+          pl.pointerX = pl.x;
+          pl.pointerY = pl.y;
+        }
+      }
+
+      function updateJoystick(event) {
+        const pl = players[0];
+        if (!pl || !pl.alive || state.mode !== "playing") {
+          releaseJoystick(event);
+          return;
+        }
+        const rect = joystickEl.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const maxOffset = Math.max(28, Math.min(rect.width, rect.height) * 0.32);
+        let dx = event.clientX - centerX;
+        let dy = event.clientY - centerY;
+        const distance = Math.hypot(dx, dy);
+        const directionX = distance > 0 ? dx / distance : 0;
+        const directionY = distance > 0 ? dy / distance : 0;
+        if (distance > maxOffset) {
+          dx = directionX * maxOffset;
+          dy = directionY * maxOffset;
+        }
+        const magnitude = Math.min(1, distance / maxOffset);
+        const deadZone = magnitude < 0.12 ? 0 : magnitude;
+        pl.joystickActive = true;
+        pl.joystickX = directionX * deadZone;
+        pl.joystickY = directionY * deadZone;
+        pl.pointerActive = false;
+        pl.pointerX = pl.x;
+        pl.pointerY = pl.y;
+        joystickEl.classList.add("active");
+        joystickKnobEl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      }
+
+      function syncMobileLayout() {
+        const touch = isTouchDevice();
+        const portrait = touch && state.viewHeight > state.viewWidth;
+        const mobilePlay = touch && !portrait && state.playerCount === 1 && state.mode === "playing";
+        rotateScreen.classList.toggle("visible", portrait);
+        rotateScreen.setAttribute("aria-hidden", portrait ? "false" : "true");
+        gameEl.classList.toggle("touch-device", touch);
+        gameEl.classList.toggle("mobile-play", mobilePlay);
+        mobileControlsEl.setAttribute("aria-hidden", mobilePlay ? "false" : "true");
+        if (!mobilePlay) releaseJoystick();
+      }
+
+      async function requestMobileLandscape() {
+        try {
+          if (!document.fullscreenElement && typeof gameEl.requestFullscreen === "function") {
+            await gameEl.requestFullscreen({ navigationUI: "hide" });
+          }
+        } catch {
+          // iOS and some embedded browsers require manual rotation.
+        }
+        try {
+          if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === "function") {
+            await window.screen.orientation.lock("landscape");
+          }
+        } catch {
+          // Orientation lock is best-effort.
+        }
+        resize();
+      }
+
       function resize() {
         const rect = canvas.getBoundingClientRect();
         state.dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -4205,6 +4636,7 @@
         }
 
         makeStarfield();
+        syncMobileLayout();
       }
 
       function makeStarfield() {
@@ -4254,6 +4686,7 @@
         runSummaryEl.hidden = true;
         runSummaryEl.textContent = "";
         skillHudSig = "";
+        releaseJoystick();
         stopBossMusic();
         enemies = [];
         bullets = [];
@@ -4326,6 +4759,7 @@
         leaderboardScreen.classList.add("hidden");
         skinScreen.classList.add("hidden");
         arenaScreen.classList.add("hidden");
+        syncMobileLayout();
         const localMulti = state.playerCount > 1;
         bottomEl.style.display = localMulti ? "none" : "";
         mpBoardEl.style.display = localMulti || ARENA.on ? "flex" : "none";
@@ -4380,6 +4814,7 @@
       function endGame() {
         if (state.mode !== "playing") return;
         state.mode = "over";
+        syncMobileLayout();
         stopBossMusic();
         playSound("end");
         syncBackgroundMusic();
@@ -4502,6 +4937,7 @@
         const shouldPause = typeof force === "boolean" ? force : state.mode === "playing";
         if (shouldPause && state.mode === "playing") {
           state.mode = "paused";
+          syncMobileLayout();
           stopBossMusic();
           stopBackgroundMusic();
           let leadScore = 0;
@@ -4512,6 +4948,7 @@
           pauseBtn.setAttribute("aria-label", "继续游戏");
         } else if (!shouldPause && state.mode === "paused") {
           state.mode = "playing";
+          syncMobileLayout();
           pauseScreen.classList.add("hidden");
           pauseIcon.innerHTML = '<path d="M9 5v14M15 5v14"/>';
           pauseBtn.setAttribute("aria-label", "暂停游戏");
@@ -5298,6 +5735,8 @@
           pulseBtn.style.opacity = ready ? "1" : "0.74";
           const progress = ready ? 0 : (pl.pulseCooldown / pl.pulseMax) * 360;
           cooldownEl.style.setProperty("--cooldown", `${progress}deg`);
+          dashCountEl.textContent = String(Math.max(0, pl.dashCharges));
+          dashBtn.disabled = state.mode !== "playing" || !pl.alive || pl.dashCharges <= 0 || pl.dashCd > 0;
         } else {
           let lead = 0;
           for (const pl of players) lead = Math.max(lead, pl.score);
@@ -5619,7 +6058,10 @@
         pl.dashCharges -= 1;
         pl.dashCd = 0.8;
         pl.invulnerable = Math.max(pl.invulnerable, 0.55);
-        const ang = Math.atan2(pl.pointerY - pl.y, pl.pointerX - pl.x);
+        const stickLength = Math.hypot(pl.joystickX || 0, pl.joystickY || 0);
+        const ang = pl.joystickActive && stickLength > 0.08
+          ? Math.atan2(pl.joystickY, pl.joystickX)
+          : Math.atan2(pl.pointerY - pl.y, pl.pointerX - pl.x);
         pl.vx += Math.cos(ang) * 620;
         pl.vy += Math.sin(ang) * 620;
         spawnBurst(pl.x, pl.y, pl.color, 16, 210);
@@ -5746,6 +6188,7 @@
             pointerOwners.delete(pl.pointerId);
             pl.pointerId = null;
           }
+          if (state.playerCount === 1) releaseJoystick();
           spawnBurst(pl.x, pl.y, pl.color, 46, 330);
           addShockwave(pl.x, pl.y, pl.color, 260, 4);
           state.shake = 16;
@@ -5796,12 +6239,14 @@
         const autoPulse = state.playerCount > 1;
         for (const pl of players) {
           if (!pl.alive) continue;
-          const follow = pl.pointerActive ? 12.5 : 4;
+          const usingJoystick = pl.joystickActive && state.playerCount === 1;
+          const follow = usingJoystick ? 0 : pl.pointerActive ? 12.5 : 4;
           const dx = pl.pointerX - pl.x;
           const dy = pl.pointerY - pl.y;
-          const targetVx = dx * follow;
-          const targetVy = dy * follow;
-          const smoothing = 1 - Math.exp(-dt * 13);
+          const joystickSpeed = Math.min(510, Math.max(300, Math.min(state.width, state.height) * 1.18));
+          const targetVx = usingJoystick ? pl.joystickX * joystickSpeed : dx * follow;
+          const targetVy = usingJoystick ? pl.joystickY * joystickSpeed : dy * follow;
+          const smoothing = 1 - Math.exp(-dt * (usingJoystick ? 18 : 13));
           pl.vx += (targetVx - pl.vx) * smoothing;
           pl.vy += (targetVy - pl.vy) * smoothing;
           pl.x += pl.vx * dt;
@@ -8122,6 +8567,7 @@
 
       canvas.addEventListener("pointermove", (event) => {
         if (state.mode !== "playing") return;
+        if (gameEl.classList.contains("mobile-play")) return;
         if (state.playerCount === 1) {
           steerPlayer(players[0], event);
           return;
@@ -8133,6 +8579,7 @@
 
       canvas.addEventListener("pointerdown", (event) => {
         if (state.mode !== "playing") return;
+        if (gameEl.classList.contains("mobile-play")) return;
         if (state.playerCount === 1) {
           const now = Date.now();
           if (
@@ -8221,6 +8668,13 @@
       });
 
       window.addEventListener("resize", resize);
+      window.addEventListener("orientationchange", () => setTimeout(resize, 120));
+      if (window.screen && window.screen.orientation && typeof window.screen.orientation.addEventListener === "function") {
+        window.screen.orientation.addEventListener("change", () => setTimeout(resize, 80));
+      }
+      if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
+        window.visualViewport.addEventListener("resize", resize);
+      }
 
       document.getElementById("start-btn").addEventListener("click", () => {
         if (!ARENA.startMs) startGame();
@@ -8228,8 +8682,35 @@
       document.getElementById("restart-btn").addEventListener("click", primaryAction);
       document.getElementById("resume-btn").addEventListener("click", () => togglePause(false));
       document.getElementById("pause-home-btn").addEventListener("click", returnHome);
+      joystickEl.addEventListener("pointerdown", (event) => {
+        if (!gameEl.classList.contains("mobile-play") || joystickPointerId !== null) return;
+        event.preventDefault();
+        joystickPointerId = event.pointerId;
+        if (typeof joystickEl.setPointerCapture === "function") {
+          try {
+            joystickEl.setPointerCapture(event.pointerId);
+          } catch {
+            // Pointer capture is optional.
+          }
+        }
+        updateJoystick(event);
+      }, { passive: false });
+      joystickEl.addEventListener("pointermove", (event) => {
+        if (event.pointerId !== joystickPointerId) return;
+        event.preventDefault();
+        updateJoystick(event);
+      }, { passive: false });
+      joystickEl.addEventListener("pointerup", releaseJoystick);
+      joystickEl.addEventListener("pointercancel", releaseJoystick);
+      joystickEl.addEventListener("lostpointercapture", releaseJoystick);
+      dashBtn.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        dash(players[0]);
+        if (typeof navigator.vibrate === "function") navigator.vibrate(8);
+      }, { passive: false });
       pulseBtn.addEventListener("click", () => releasePulse(players[0]));
       pauseBtn.addEventListener("click", () => togglePause());
+      rotateBtn.addEventListener("click", requestMobileLandscape);
       soundBtn.addEventListener("click", () => {
         state.muted = !state.muted;
         updateSoundIcon();
