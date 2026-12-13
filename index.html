@@ -1684,6 +1684,20 @@
       font-weight: 750;
     }
 
+    .rotate-btn:disabled {
+      opacity: 0.72;
+    }
+
+    .rotate-skip {
+      margin-top: 13px;
+      padding: 8px 12px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 680;
+    }
+
     @media (max-width: 720px) {
       .hud {
         padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
@@ -1997,8 +2011,9 @@
           </svg>
         </div>
         <strong class="rotate-title">请横屏游玩</strong>
-        <span class="rotate-subtitle">横屏后使用左侧摇杆移动</span>
+        <span class="rotate-subtitle" id="rotate-status">横屏后使用左侧摇杆移动</span>
         <button class="rotate-btn" id="rotate-btn" type="button">进入横屏</button>
+        <button class="rotate-skip" id="rotate-skip" type="button">先竖屏继续</button>
       </div>
     </div>
 
@@ -2321,6 +2336,8 @@
       const dashCountEl = document.getElementById("dash-count");
       const rotateScreen = document.getElementById("rotate-screen");
       const rotateBtn = document.getElementById("rotate-btn");
+      const rotateStatusEl = document.getElementById("rotate-status");
+      const rotateSkipBtn = document.getElementById("rotate-skip");
 
       const TAU = Math.PI * 2;
       const STORAGE_KEY = "starfall-arcade-v1";
@@ -2370,6 +2387,7 @@
 
       let soloLastTap = null;
       let joystickPointerId = null;
+      let portraitPromptDismissed = false;
 
       const PLAYER_TINTS = ["#58e6d9", "#ffc857", "#ff6f61", "#5ab9ff", "#b78cff", "#7dedad"];
       const SKINS = [
@@ -2683,7 +2701,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v39";
+      const ARENA_BUILD = "v40";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -4574,8 +4592,9 @@
         const touch = isTouchDevice();
         const portrait = touch && state.viewHeight > state.viewWidth;
         const mobilePlay = touch && !portrait && state.playerCount === 1 && state.mode === "playing";
-        rotateScreen.classList.toggle("visible", portrait);
-        rotateScreen.setAttribute("aria-hidden", portrait ? "false" : "true");
+        const showRotatePrompt = portrait && !portraitPromptDismissed;
+        rotateScreen.classList.toggle("visible", showRotatePrompt);
+        rotateScreen.setAttribute("aria-hidden", showRotatePrompt ? "false" : "true");
         gameEl.classList.toggle("touch-device", touch);
         gameEl.classList.toggle("mobile-play", mobilePlay);
         mobileControlsEl.setAttribute("aria-hidden", mobilePlay ? "false" : "true");
@@ -4583,21 +4602,39 @@
       }
 
       async function requestMobileLandscape() {
+        rotateBtn.disabled = true;
+        rotateBtn.textContent = "正在进入…";
+        rotateStatusEl.textContent = "正在尝试进入全屏横屏…";
         try {
-          if (!document.fullscreenElement && typeof gameEl.requestFullscreen === "function") {
-            await gameEl.requestFullscreen({ navigationUI: "hide" });
+          if (!document.fullscreenElement) {
+            const target = gameEl.requestFullscreen || gameEl.webkitRequestFullscreen ? gameEl : document.documentElement;
+            const requestFullscreen =
+              target.requestFullscreen ||
+              target.webkitRequestFullscreen;
+            if (typeof requestFullscreen === "function") {
+              await Promise.resolve(requestFullscreen.call(target));
+            }
           }
         } catch {
-          // iOS and some embedded browsers require manual rotation.
+          // Embedded browsers often block programmatic fullscreen.
         }
         try {
           if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === "function") {
             await window.screen.orientation.lock("landscape");
           }
         } catch {
-          // Orientation lock is best-effort.
+          // iOS requires the user to rotate the device manually.
         }
         resize();
+        setTimeout(() => {
+          rotateBtn.disabled = false;
+          if (state.viewHeight > state.viewWidth) {
+            rotateBtn.textContent = "请旋转手机";
+            rotateStatusEl.textContent = "当前浏览器不允许自动旋转，请把手机横过来";
+          } else {
+            rotateBtn.textContent = "进入横屏";
+          }
+        }, 520);
       }
 
       function resize() {
@@ -8711,6 +8748,11 @@
       pulseBtn.addEventListener("click", () => releasePulse(players[0]));
       pauseBtn.addEventListener("click", () => togglePause());
       rotateBtn.addEventListener("click", requestMobileLandscape);
+      rotateSkipBtn.addEventListener("click", () => {
+        portraitPromptDismissed = true;
+        syncMobileLayout();
+        showToast("已切换为竖屏触控");
+      });
       soundBtn.addEventListener("click", () => {
         state.muted = !state.muted;
         updateSoundIcon();
