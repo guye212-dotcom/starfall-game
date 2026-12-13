@@ -1,4 +1,4 @@
--- STARFALL v47 server-side score guard.
+-- STARFALL v48 server-side score guard, identity dedupe and board cleanup.
 -- Run this in Supabase SQL Editor. It keeps the public read path unchanged,
 -- validates run bounds in the database, and stops direct anonymous inserts.
 
@@ -63,8 +63,42 @@ begin
     raise exception 'invalid score';
   end if;
 
+  -- Keep one best row per identity and mode on the server, not just in the client.
+  if v_user_id is not null then
+    if exists (
+      select 1 from public.leaderboard_runs
+      where mode = v_mode and user_id = v_user_id and score >= v_score
+    ) then
+      return;
+    end if;
+    delete from public.leaderboard_runs
+    where mode = v_mode and user_id = v_user_id and score < v_score;
+  else
+    if exists (
+      select 1 from public.leaderboard_runs
+      where mode = v_mode and user_id is null and score >= v_score
+        and lower(name) = lower(v_name)
+    ) then
+      return;
+    end if;
+    delete from public.leaderboard_runs
+    where mode = v_mode and user_id is null and score < v_score
+      and lower(name) = lower(v_name);
+  end if;
+
   insert into public.leaderboard_runs (name, score, wave, mode, ts, user_id)
   values (v_name, v_score, v_wave, v_mode, v_ts, v_user_id);
+
+  -- The UI shows at most 1000 rows per mode; keep the stored table in sync.
+  with ranked as (
+    select id, row_number() over (
+      partition by mode order by score desc, ts desc, id desc
+    ) as rn
+    from public.leaderboard_runs
+  )
+  delete from public.leaderboard_runs r
+  using ranked
+  where r.id = ranked.id and ranked.rn > 1000;
 end;
 $$;
 
