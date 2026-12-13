@@ -2,7 +2,7 @@
   "name": "星潮 STARFALL",
   "short_name": "星潮",
   "description": "网页版弹幕射击小游戏",
-  "start_url": "./?v=46",
+  "start_url": "./?v=47",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
