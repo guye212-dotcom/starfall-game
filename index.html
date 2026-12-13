@@ -2563,6 +2563,13 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>
           <span>开始航行</span>
         </button>
+        <button class="ghost-btn" id="daily-start-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2"/>
+            <path d="M8 3v4M16 3v4M3 10h18"/>
+          </svg>
+          <span id="daily-start-label">每日挑战</span>
+        </button>
         <button class="ghost-btn" id="skin-open-start" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 2.75 14.3 9.7 21.25 12 14.3 14.3 12 21.25 9.7 14.3 2.75 12 9.7 9.7 12 2.75Z"/>
@@ -2724,6 +2731,7 @@
           <button class="lb-tab" type="button" data-mode="5">五人</button>
           <button class="lb-tab" type="button" data-mode="6">六人</button>
           <button class="lb-tab" type="button" data-mode="7">擂台</button>
+          <button class="lb-tab" type="button" data-mode="8">每日</button>
         </div>
         <div class="lb-name-row">
           <label for="lb-name">昵称</label>
@@ -2932,6 +2940,8 @@
         smoothFrames: 0,
         ultraSlowFrames: 0,
         runStartedAt: 0,
+        dailyChallenge: false,
+        dailyRule: null,
         runStats: makeRunStats(),
         playerCount: 1,
         equippedSkin: "star",
@@ -3123,7 +3133,23 @@
         apex: { ship: "apex", bulletStyle: "apex" }
       };
       SKINS.forEach((skin) => Object.assign(skin, SKIN_EXTRAS[skin.id] || {}));
-      const MODE_NAMES = { 1: "单人", 2: "双人", 3: "三人", 4: "四人", 5: "五人", 6: "六人", 7: "擂台" };
+      const MODE_NAMES = { 1: "单人", 2: "双人", 3: "三人", 4: "四人", 5: "五人", 6: "六人", 7: "擂台", 8: "每日" };
+      const DAILY_RULES = [
+        { id: "sharp", name: "速射日", desc: "基础射速提升 15%", fireRate: 0.85 },
+        { id: "boss", name: "首领提前", desc: "首个 BOSS 提前到第 3 波", firstBoss: 3 },
+        { id: "shield", name: "护盾补给", desc: "起始护盾 +1，上限 +1", startShield: 1 },
+        { id: "rich", name: "碎片狂潮", desc: "碎片得分 x2", shardMul: 2 },
+        { id: "calm", name: "慢速战场", desc: "敌人移动速度 -12%", enemySpeed: 0.88 },
+        { id: "fury", name: "高分日", desc: "全部得分 x1.25", scoreMul: 1.25 },
+        { id: "critical", name: "背水一战", desc: "护盾 ≤1 时得分 x1.6", lowHpMul: 1.6 }
+      ];
+
+      function dailyRuleForToday() {
+        // daily-challenge-v47: one deterministic solo rule per calendar day.
+        const now = new Date();
+        const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+        return DAILY_RULES[((day % DAILY_RULES.length) + DAILY_RULES.length) % DAILY_RULES.length];
+      }
       const ACTIVE_DIFFICULTY = [
         null,
         { spawnScale: 1, bossHpScale: 1 },
@@ -3259,11 +3285,12 @@
       const SB_WSS = "wss://jxopmbdhxzgvludhbnoz.supabase.co/realtime/v1/websocket";
       const SB_KEY = "sb_publishable_9mfiTAJeSJdMhQN72nHy1w_3_4WmWtO";
       const SB_REST = "https://jxopmbdhxzgvludhbnoz.supabase.co/rest/v1/leaderboard_runs";
+      const SB_RPC = "https://jxopmbdhxzgvludhbnoz.supabase.co/rest/v1/rpc/submit_run_secure";
       let cloudBoardCache = {};
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v46";
+      const ARENA_BUILD = "v47";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -4163,6 +4190,16 @@
             arenaRefreshHost();
           }
         }
+        if (event === "sync") {
+          // arena-reconnect-v47: resync state and host world immediately after a relay reconnect.
+          if (!data.id || data.id === ARENA.myId) return;
+          arenaTouch(data.id, data.nm, data);
+          arenaRefreshHost();
+          arenaStateSend();
+          if (ARENA.isHost && state.mode === "playing") {
+            arenaEmit("world", { host: ARENA.myId, snap: arenaWorldPayload() });
+          }
+        }
       }
 
       function arenaStopNet() {
@@ -4223,6 +4260,7 @@
           if (d.event === "phx_reply" && d.topic === arenaTopic()) {
             const ok = d.payload && d.payload.status === "ok";
             if (ok && !ARENA.joined) {
+              const wasReconnect = ARENA.tries > 0;
               ARENA.joined = true;
               ARENA.tries = 0;
               ARENA.hbTimer = setInterval(() => {
@@ -4233,9 +4271,10 @@
                   }
                 }
               }, 20000);
-              setArenaStatus("已连接 · 房间 " + ARENA.code, true);
+              setArenaStatus(wasReconnect ? "已重连 · 正在同步战场…" : "已连接 · 房间 " + ARENA.code, true);
               arenaGoBtn.disabled = false;
               arenaEmit("hello", { id: ARENA.myId, nm: arenaName(), sk: state.equippedSkin, t0: Date.now() });
+              if (wasReconnect) arenaEmit("sync", { id: ARENA.myId, nm: arenaName() });
               arenaRefreshHost();
             } else if (!ok) {
               setArenaStatus("进入房间失败，重试中…", false);
@@ -4530,6 +4569,7 @@
       function returnHome() {
         if (ARENA.on) leaveArena();
         state.mode = "menu";
+        state.dailyChallenge = false;
         resetGame();
         startScreen.classList.remove("hidden");
         endScreen.classList.add("hidden");
@@ -4627,10 +4667,18 @@
 
       function addRunScore(pl, amount, kind) {
         if (!pl || !Number.isFinite(amount) || amount === 0) return;
-        pl.score += amount;
+        let value = amount;
+        const rule = state.dailyRule;
+        if (rule) {
+          if (rule.scoreMul) value *= rule.scoreMul;
+          if (kind === "shards" && rule.shardMul) value *= rule.shardMul;
+          if (rule.lowHpMul && pl.shields <= 1) value *= rule.lowHpMul;
+        }
+        value = Math.round(value);
+        pl.score += value;
         const breakdown = state.runStats.breakdown;
         if (breakdown && Object.prototype.hasOwnProperty.call(breakdown, kind)) {
-          breakdown[kind] += amount;
+          breakdown[kind] += value;
         }
       }
 
@@ -4920,6 +4968,7 @@
       }
 
       async function pushRunToCloud(score, wave, mode, name, userId = null, runTs = Date.now()) {
+        // server-score-guard-v47: prefer the database-side validator when it is installed.
         if (!validRunScore(score, wave, mode)) return;
         const cleanScore = clamp(Math.floor(Number(score) || 0), 0, runScoreCap(score, wave, mode));
         const cleanWave = clamp(Math.floor(Number(wave) || 1), 1, 9999);
@@ -4930,7 +4979,33 @@
         lastCloudPushByKey.set(pushKey, now);
         try {
           const token = loadAuth() && loadAuth().access_token;
-          await fetch(SB_REST, {
+          const stats = state.runStats || {};
+          const rpcRes = await fetch(SB_RPC, {
+            method: "POST",
+            headers: {
+              ...authHeaders(token),
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              p_name: cleanName,
+              p_score: cleanScore,
+              p_wave: cleanWave,
+              p_mode: mode || 1,
+              p_ts: clamp(Math.floor(Number(runTs) || now), 0, now + 1000),
+              p_user_id: userId || null,
+              p_kills: clamp(Math.floor(Number(stats.kills) || 0), 0, 100000),
+              p_boss_damage: clamp(Math.floor(Number(stats.bossDamage) || 0), 0, 10000000),
+              p_elapsed_ms: state.runStartedAt > 0 ? clamp(now - state.runStartedAt, 0, 7200000) : 0
+            })
+          });
+          if (rpcRes.ok) {
+            cloudBoardCache[mode] = [];
+            cloudBoardMeta[mode] = { loaded: 0, exhausted: false };
+            return;
+          }
+          const rpcError = await rpcRes.text().catch(() => "");
+          if (/invalid score|invalid run/i.test(rpcError)) return;
+          const directRes = await fetch(SB_REST, {
             method: "POST",
             headers: {
               ...authHeaders(token),
@@ -4946,6 +5021,7 @@
               ...(userId ? { user_id: userId } : {})
             })
           });
+          if (!directRes.ok) return;
           cloudBoardCache[mode] = [];
           cloudBoardMeta[mode] = { loaded: 0, exhausted: false };
         } catch (e) { /* cloud board is best-effort */ }
@@ -5094,7 +5170,7 @@
       }
 
       async function openBoard() {
-        lbMode = ARENA.on ? 7 : state.playerCount;
+        lbMode = state.dailyChallenge ? 8 : ARENA.on ? 7 : state.playerCount;
         lbVisibleLimit = LB_PAGE;
         const cloudRows = await fetchCloudBoard(lbMode, 0, LB_PAGE);
         mergeCloudRows(cloudRows, lbMode);
@@ -5103,7 +5179,7 @@
       }
 
       async function switchBoardMode(mode) {
-        lbMode = clamp(Math.floor(Number(mode) || 1), 1, 7);
+        lbMode = clamp(Math.floor(Number(mode) || 1), 1, 8);
         lbVisibleLimit = LB_PAGE;
         renderBoard();
         const cloudRows = await fetchCloudBoard(lbMode, 0, LB_PAGE);
@@ -5406,7 +5482,8 @@
         state.hitFlash = 0;
         state.warnedFor = 0;
         state.bossWave = 0;
-        state.nextBossWave = 5;
+        state.dailyRule = state.dailyChallenge ? dailyRuleForToday() : null;
+        state.nextBossWave = state.dailyRule && state.dailyRule.firstBoss ? state.dailyRule.firstBoss : 5;
         state.bossSpawnCount = 0;
         state.runStats = makeRunStats();
         state.runStartedAt = Date.now();
@@ -5429,6 +5506,12 @@
         gravityWells = [];
         lightningArcs = [];
         buildPlayers(state.playerCount);
+        if (state.dailyRule && state.dailyRule.startShield) {
+          for (const pl of players) {
+            pl.maxShields += state.dailyRule.startShield;
+            pl.shields = pl.maxShields;
+          }
+        }
         renderMpBoard();
         updateHud(true);
       }
@@ -5488,6 +5571,7 @@
         arenaScreen.classList.add("hidden");
         syncMobileLayout();
         setJoystickEditing(false);
+        if (state.dailyRule) showToast(`每日挑战：${state.dailyRule.name} · ${state.dailyRule.desc}`, 3, 3200);
         const localMulti = state.playerCount > 1;
         bottomEl.style.display = localMulti ? "none" : "";
         mpBoardEl.style.display = localMulti || ARENA.on ? "flex" : "none";
@@ -5554,6 +5638,7 @@
         const winner = sorted[0];
         const finalScore = Math.floor(winner.score);
         const mode = state.playerCount;
+        const boardMode = state.dailyChallenge ? 8 : mode;
         let rank = -1;
 
         if (ARENA.on && mode === 1) {
@@ -5608,9 +5693,9 @@
           refreshUnlockedSkins(true);
           renderSkins();
           newBestEl.hidden = !(finalScore > oldBest);
-          rank = finalScore > 0 ? addRunToBoard(finalScore, state.wave, 1) : -1;
+          rank = finalScore > 0 ? addRunToBoard(finalScore, state.wave, boardMode) : -1;
           if (finalScore <= oldBest && rank >= 0) {
-            endRankEl.textContent = `本机排名 #${rank + 1}`;
+            endRankEl.textContent = `${MODE_NAMES[boardMode]}榜 #${rank + 1}`;
             endRankEl.hidden = false;
           } else {
             endRankEl.hidden = true;
@@ -5656,7 +5741,9 @@
         }
         renderRunSummary();
         finalScoreEl.textContent = formatScore(winner.score);
-        endNoteEl.textContent = `到达波次 ${String(state.wave).padStart(2, "0")}`;
+        endNoteEl.textContent = state.dailyRule
+          ? `每日挑战 · ${state.dailyRule.name} · 到达波次 ${String(state.wave).padStart(2, "0")}`
+          : `到达波次 ${String(state.wave).padStart(2, "0")}`;
         setTimeout(() => endScreen.classList.remove("hidden"), 500);
       }
 
@@ -7014,7 +7101,8 @@
           pl.fireTimer -= dt;
           if (pl.fireTimer <= 0) {
             fire(pl);
-            pl.fireTimer = Math.max(0.105, 0.21 - state.wave * 0.008) * (pl.rapidTimer > 0 ? 0.55 : 1);
+            const dailyFire = state.dailyRule && state.dailyRule.fireRate ? state.dailyRule.fireRate : 1;
+            pl.fireTimer = Math.max(0.105, 0.21 - state.wave * 0.008) * (pl.rapidTimer > 0 ? 0.55 : 1) * dailyFire;
           }
 
           if (autoPulse && pl.pulseCooldown <= 0) {
@@ -7058,6 +7146,7 @@
 
       function updateEnemies(dt) {
         const slowFactor = (state.slowTimer > 0 ? 0.45 : 1) * (state.frostTimer > 0 ? 0.62 : 1);
+        const dailySpeed = state.dailyRule && state.dailyRule.enemySpeed ? state.dailyRule.enemySpeed : 1;
         const bossActive = bossOnField();
         for (const enemy of enemies) {
           const eProfile = bossProfile(enemy);
@@ -7069,8 +7158,8 @@
               enemy.vx = Math.sin(state.time * (enemy.swayRate || 0.7) + enemy.seed) * (enemy.swayAmp || 70) * phaseBoost;
             }
           }
-          enemy.x += enemy.vx * dt * slowFactor;
-          enemy.y += enemy.vy * dt * slowFactor;
+          enemy.x += enemy.vx * dt * slowFactor * dailySpeed;
+          enemy.y += enemy.vy * dt * slowFactor * dailySpeed;
           enemy.angle += enemy.spin * dt * slowFactor;
           enemy.flash = Math.max(0, enemy.flash - dt);
           if (enemy.fireAt && state.time >= enemy.fireAt) {
@@ -9442,6 +9531,13 @@
       }
 
       document.getElementById("start-btn").addEventListener("click", () => {
+        state.dailyChallenge = false;
+        if (!ARENA.startMs) startGame();
+      });
+      document.getElementById("daily-start-btn").addEventListener("click", () => {
+        if (ARENA.on) leaveArena();
+        state.dailyChallenge = true;
+        selectMode(1, false);
         if (!ARENA.startMs) startGame();
       });
       document.getElementById("restart-btn").addEventListener("click", primaryAction);
@@ -9705,6 +9801,8 @@
         // Fall back to solo.
       }
       selectMode(state.playerCount);
+      const dailyRule = dailyRuleForToday();
+      document.getElementById("daily-start-label").textContent = `每日挑战 · ${dailyRule.name}`;
       resize();
       buildPlayers(state.playerCount);
       updateHud();
