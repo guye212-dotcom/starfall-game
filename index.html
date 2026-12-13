@@ -427,6 +427,8 @@
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
       transition: opacity 260ms ease, visibility 260ms ease;
+      overflow-y: auto;
+      touch-action: pan-y;
     }
 
     .screen.hidden {
@@ -451,6 +453,9 @@
       overflow-y: auto;
       max-height: calc(100vh - 44px);
       max-height: calc(100dvh - 44px);
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
     }
 
     .screen-card::before {
@@ -479,6 +484,14 @@
       font-weight: 820;
       letter-spacing: 0;
       text-shadow: 0 0 38px rgba(88, 230, 217, 0.18);
+    }
+
+    .mid-title {
+      font-size: clamp(34px, 9vw, 56px);
+    }
+
+    .small-title {
+      font-size: clamp(28px, 7vw, 42px);
     }
 
     .screen-subtitle {
@@ -2070,6 +2083,328 @@
       }
     }
 
+    /* responsive-ui-v44: short screens and landscape phones */
+    @media (max-height: 620px) {
+      .screen {
+        padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+          max(4px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+        overflow-y: auto;
+        touch-action: pan-y;
+      }
+
+      .screen-card {
+        width: min(580px, 100%);
+        max-height: calc(100vh - 8px);
+        max-height: calc(100dvh - 8px);
+        padding: 11px 18px 13px;
+        touch-action: pan-y;
+      }
+
+      .skin-screen-card,
+      .lb-card {
+        width: min(680px, 100%);
+      }
+
+      .screen-card button,
+      .screen-card input,
+      .screen-card select {
+        touch-action: manipulation;
+      }
+
+      .screen-card input:not([type="range"]):not([type="checkbox"]),
+      .screen-card select {
+        min-height: 34px;
+        padding: 6px 9px;
+        font-size: 13px;
+      }
+
+      .eyebrow {
+        margin-bottom: 5px;
+        font-size: 8px;
+      }
+
+      .screen-title,
+      .mid-title,
+      .small-title {
+        font-size: clamp(24px, 6.2vh, 38px);
+        line-height: 1;
+      }
+
+      .screen-subtitle {
+        margin-top: 5px;
+        font-size: 9px;
+        letter-spacing: 0.2em;
+      }
+
+      .screen-note,
+      .lb-foot,
+      .skin-foot {
+        margin-top: 7px;
+        font-size: 9px;
+        line-height: 1.45;
+      }
+
+      .best-row {
+        gap: 14px;
+        margin: 9px 0 8px;
+      }
+
+      .best-item {
+        min-width: 72px;
+      }
+
+      .best-label {
+        font-size: 8px;
+      }
+
+      .best-value {
+        margin-top: 3px;
+        font-size: 18px;
+      }
+
+      .mode-caption {
+        margin: 8px 0 5px;
+        font-size: 9px;
+      }
+
+      .mode-row {
+        gap: 4px;
+        margin-bottom: 8px;
+      }
+
+      .mode-btn {
+        min-width: 48px;
+        min-height: 32px;
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+
+      .start-btn {
+        min-height: 38px;
+        gap: 7px;
+        font-size: 13px;
+      }
+
+      .start-btn svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .ghost-btn {
+        min-height: 34px;
+        margin-top: 6px;
+        gap: 7px;
+        font-size: 11px;
+      }
+
+      .ghost-btn svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .final-score {
+        margin: 8px 0 9px;
+        font-size: clamp(30px, 7.5vh, 48px);
+      }
+
+      .new-best,
+      .rank-note {
+        margin-bottom: 7px;
+        padding: 4px 8px;
+        font-size: 9px;
+      }
+
+      .skin-current {
+        margin: 6px 0 8px;
+        font-size: 10px;
+      }
+
+      .skin-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 6px;
+      }
+
+      .skin-option {
+        grid-template-columns: 40px minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 6px 8px;
+      }
+
+      .skin-preview {
+        width: 40px;
+        height: 40px;
+      }
+
+      .skin-desc {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+
+      .skin-state {
+        min-width: 40px;
+        padding: 4px 6px;
+        font-size: 10px;
+      }
+
+      .lb-name-row {
+        margin: 8px 0;
+        padding: 6px 9px;
+      }
+
+      .lb-tabs {
+        margin: 7px 0 0;
+        gap: 4px;
+      }
+
+      .lb-tab {
+        min-height: 28px;
+        padding: 4px 8px;
+        font-size: 10px;
+      }
+
+      .lb-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 4px;
+      }
+
+      .lb-row {
+        padding: 5px 8px;
+        gap: 7px;
+      }
+
+      .lb-rank {
+        width: 22px;
+        height: 22px;
+        font-size: 10px;
+      }
+
+      .lb-name {
+        font-size: 12px;
+      }
+
+      .lb-date {
+        display: none;
+      }
+
+      .lb-score {
+        min-width: 54px;
+        font-size: 14px;
+      }
+
+      .mp-results,
+      .run-summary {
+        gap: 4px;
+        margin-bottom: 8px;
+      }
+
+      .mp-result-row,
+      .run-stat,
+      .run-breakdown {
+        padding: 5px 8px;
+        font-size: 10px;
+      }
+
+      .run-stat strong {
+        margin-top: 2px;
+        font-size: 11px;
+      }
+
+      .mobile-settings {
+        margin: 8px 0 6px;
+        padding: 8px;
+      }
+
+      .setting-row {
+        grid-template-columns: 64px minmax(0, 1fr) 38px;
+        gap: 7px;
+        min-height: 30px;
+      }
+
+      .setting-segment button {
+        min-height: 28px;
+      }
+
+      .setting-actions {
+        margin-top: 6px;
+      }
+
+      .setting-adjust {
+        min-height: 28px;
+      }
+
+      .arena-join {
+        margin: 8px 0 2px;
+      }
+
+      .arena-input {
+        min-height: 38px;
+        padding: 6px 9px;
+        font-size: 15px;
+      }
+
+      .hud {
+        padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+          max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      }
+
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+      }
+
+      .brand-name {
+        font-size: 17px;
+      }
+
+      .brand-sub {
+        display: none;
+      }
+
+      .topbar {
+        gap: 8px;
+      }
+
+      .metrics {
+        gap: 5px;
+      }
+
+      .metric {
+        min-width: 68px;
+        padding: 6px 8px;
+      }
+
+      .metric-value {
+        font-size: 15px;
+      }
+
+      .icon-btn {
+        width: 36px;
+        height: 36px;
+      }
+
+      .shield-panel {
+        min-width: 116px;
+        padding: 7px 9px;
+      }
+
+      .shield-pip {
+        width: 24px;
+      }
+
+      .pulse-btn {
+        width: 62px;
+        height: 62px;
+      }
+
+      .toast {
+        top: 58px;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *,
       *::before,
@@ -2264,7 +2599,7 @@
     <section class="screen hidden" id="end-screen" aria-labelledby="end-title">
       <div class="screen-card">
         <p class="eyebrow">SIGNAL LOST</p>
-        <h2 class="screen-title" id="end-title" style="font-size: clamp(38px, 10vw, 56px)">航程结束</h2>
+        <h2 class="screen-title mid-title" id="end-title">航程结束</h2>
         <div class="final-score" id="final-score">000000</div>
         <div class="new-best" id="new-best" hidden>NEW RECORD</div>
         <div class="rank-note" id="end-rank" hidden></div>
@@ -2300,7 +2635,7 @@
     <section class="screen hidden" id="pause-screen" aria-labelledby="pause-title">
       <div class="screen-card">
         <p class="eyebrow">PAUSED</p>
-        <h2 class="screen-title" id="pause-title" style="font-size: clamp(38px, 10vw, 56px)">暂停</h2>
+        <h2 class="screen-title mid-title" id="pause-title">暂停</h2>
         <div class="best-row">
           <div class="best-item">
             <span class="best-label">当前得分</span>
@@ -2362,7 +2697,7 @@
     <section class="screen hidden" id="skin-screen" aria-labelledby="skin-title" role="dialog" aria-modal="true">
       <div class="screen-card skin-screen-card">
         <p class="eyebrow">SHIP EFFECTS</p>
-        <h2 class="screen-title" id="skin-title" style="font-size: clamp(30px, 8vw, 42px)">外观特效</h2>
+        <h2 class="screen-title small-title" id="skin-title">外观特效</h2>
         <div class="skin-current">当前装备 <strong id="skin-current-name">星辉</strong></div>
         <div class="skin-list" id="skin-list"></div>
         <p class="skin-foot">通过刷新单人最高分或最高波次解锁，装备选择会保存在本机并同步给联机对手。</p>
@@ -2376,7 +2711,7 @@
     <section class="screen hidden" id="leaderboard-screen" aria-labelledby="lb-title" role="dialog" aria-modal="true">
       <div class="screen-card lb-card">
         <p class="eyebrow">LEADERBOARD</p>
-        <h2 class="screen-title" id="lb-title" style="font-size: clamp(30px, 8vw, 42px)">排行榜</h2>
+        <h2 class="screen-title small-title" id="lb-title">排行榜</h2>
         <div class="lb-tabs" id="lb-tabs">
           <button class="lb-tab on" type="button" data-mode="1">单人</button>
           <button class="lb-tab" type="button" data-mode="2">双人</button>
@@ -2406,7 +2741,7 @@
     <section class="screen hidden" id="account-screen" aria-labelledby="account-title" role="dialog" aria-modal="true">
       <div class="screen-card lb-card">
         <p class="eyebrow">ACCOUNT</p>
-        <h2 class="screen-title" id="account-title" style="font-size: clamp(28px, 7vw, 40px)">账户</h2>
+        <h2 class="screen-title small-title" id="account-title">账户</h2>
         <div class="lb-name-row">
           <label for="account-email">账号（邮箱）</label>
           <input class="lb-name-input" id="account-email" type="email" maxlength="60" placeholder="you@example.com" autocomplete="off">
@@ -2439,7 +2774,7 @@
     <section class="screen hidden" id="arena-screen" aria-labelledby="arena-title" role="dialog" aria-modal="true">
       <div class="screen-card lb-card">
         <p class="eyebrow">CROSS-DEVICE ARENA</p>
-        <h2 class="screen-title" id="arena-title" style="font-size: clamp(28px, 7vw, 40px)">联机擂台</h2>
+        <h2 class="screen-title small-title" id="arena-title">联机擂台</h2>
         <div class="arena-join">
           <input class="arena-input" id="arena-code" type="text" maxlength="6" placeholder="房间码" autocomplete="off" autocapitalize="characters" spellcheck="false">
           <button class="mode-btn" id="arena-gen" type="button">随机</button>
@@ -2919,7 +3254,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v43";
+      const ARENA_BUILD = "v44";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
