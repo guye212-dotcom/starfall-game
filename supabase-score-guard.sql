@@ -77,3 +77,6 @@ revoke insert on public.leaderboard_runs from public;
 
 -- Reads stay public so the leaderboard keeps working.
 grant select on public.leaderboard_runs to anon, authenticated;
+
+-- PostgREST caches permissions; force it to pick up the revoked INSERT right.
+notify pgrst, 'reload schema';
