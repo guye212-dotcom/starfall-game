@@ -1600,6 +1600,174 @@
       text-align: center;
     }
 
+    #game.mobile-play.joystick-right .pulse-wrap {
+      right: auto;
+      left: max(18px, env(safe-area-inset-right));
+    }
+
+    #game.mobile-play.joystick-right .mobile-dash {
+      right: auto;
+      left: max(100px, calc(env(safe-area-inset-left) + 92px));
+    }
+
+    #game.joystick-editing .mobile-controls {
+      display: block;
+      z-index: 15;
+    }
+
+    #game.joystick-editing .mobile-dash {
+      display: none;
+    }
+
+    #game.joystick-editing .joystick-ring {
+      box-shadow:
+        0 0 0 2px rgba(255, 200, 87, 0.34),
+        inset 0 0 28px rgba(88, 230, 217, 0.12),
+        0 12px 34px rgba(0, 0, 0, 0.35);
+    }
+
+    #game.clear-view.mobile-play .brand,
+    #game.clear-view.mobile-play .metric:nth-child(2) {
+      display: none;
+    }
+
+    #game.clear-view.mobile-play .metric {
+      min-width: 62px;
+      padding: 6px 8px 7px;
+      background: rgba(7, 22, 31, 0.44);
+    }
+
+    #game.clear-view.mobile-play .metric-value {
+      font-size: 14px;
+    }
+
+    #game.clear-view.mobile-play .icon-btn {
+      width: 32px;
+      height: 32px;
+      opacity: 0.62;
+    }
+
+    #game.clear-view.mobile-play .icon-btn:hover {
+      opacity: 1;
+    }
+
+    #game.clear-view.mobile-play .shield-panel {
+      min-width: 104px;
+      padding: 7px 9px;
+      background: rgba(7, 22, 31, 0.44);
+      opacity: 0.82;
+    }
+
+    #game.clear-view.mobile-play .shield-pip {
+      width: 20px;
+    }
+
+    #game.clear-view.mobile-play .toast {
+      top: 56px;
+      font-size: 10px;
+      opacity: 0.82;
+    }
+
+    #game.clear-view.mobile-play .toast.show {
+      opacity: 0.82;
+    }
+
+    .mobile-settings {
+      display: none;
+      margin: 16px 0 10px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(5, 20, 29, 0.52);
+      text-align: left;
+    }
+
+    #game.touch-device .mobile-settings {
+      display: block;
+    }
+
+    .setting-row {
+      display: grid;
+      grid-template-columns: 72px minmax(0, 1fr) 42px;
+      align-items: center;
+      gap: 10px;
+      min-height: 36px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .setting-row + .setting-row {
+      margin-top: 6px;
+    }
+
+    .setting-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+    }
+
+    .setting-value {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .setting-segment {
+      display: flex;
+      gap: 4px;
+    }
+
+    .setting-segment button {
+      flex: 1;
+      min-height: 30px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(9, 27, 38, 0.8);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 720;
+    }
+
+    .setting-segment button.on {
+      border-color: rgba(88, 230, 217, 0.48);
+      background: rgba(88, 230, 217, 0.12);
+      color: var(--cyan);
+    }
+
+    .setting-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .setting-adjust {
+      min-height: 32px;
+      padding: 0 12px;
+      border: 1px solid rgba(255, 200, 87, 0.34);
+      border-radius: 6px;
+      background: rgba(255, 200, 87, 0.08);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 720;
+    }
+
+    .setting-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .setting-toggle input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--cyan);
+    }
+
     #game.mobile-play .bottom {
       justify-content: center;
     }
@@ -2131,6 +2299,28 @@
             <span class="best-value" id="pause-score">000000</span>
           </div>
         </div>
+        <div class="mobile-settings" id="mobile-settings">
+          <div class="setting-row">
+            <span>摇杆位置</span>
+            <div class="setting-segment" id="joystick-side">
+              <button class="on" type="button" data-side="left">左</button>
+              <button type="button" data-side="right">右</button>
+            </div>
+            <span></span>
+          </div>
+          <div class="setting-row">
+            <span>透明度</span>
+            <input id="joystick-opacity" type="range" min="30" max="100" step="5" value="70">
+            <span class="setting-value" id="joystick-opacity-value">70%</span>
+          </div>
+          <div class="setting-actions">
+            <button class="setting-adjust" id="joystick-adjust" type="button">拖动摇杆位置</button>
+            <label class="setting-toggle">
+              <input id="clear-view" type="checkbox" checked>
+              视野优先
+            </label>
+          </div>
+        </div>
         <button class="start-btn" id="resume-btn" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>
           <span>继续航行</span>
@@ -2320,6 +2510,7 @@
       const modeBtns = [...document.querySelectorAll(".mode-btn")];
       const lbTabsEl = document.getElementById("lb-tabs");
       const gameEl = document.getElementById("game");
+      const mobilePrefs = { side: "left", opacity: 0.7, clearView: true, x: null, y: null };
       const arenaScreen = document.getElementById("arena-screen");
       const arenaCodeEl = document.getElementById("arena-code");
       const arenaNameEl = document.getElementById("arena-name");
@@ -2339,6 +2530,11 @@
       const rotateBtn = document.getElementById("rotate-btn");
       const rotateStatusEl = document.getElementById("rotate-status");
       const rotateSkipBtn = document.getElementById("rotate-skip");
+      const joystickSideBtns = [...document.querySelectorAll("#joystick-side button")];
+      const joystickOpacityInput = document.getElementById("joystick-opacity");
+      const joystickOpacityValueEl = document.getElementById("joystick-opacity-value");
+      const joystickAdjustBtn = document.getElementById("joystick-adjust");
+      const clearViewInput = document.getElementById("clear-view");
 
       const TAU = Math.PI * 2;
       const STORAGE_KEY = "starfall-arcade-v1";
@@ -2388,9 +2584,11 @@
 
       let soloLastTap = null;
       let joystickPointerId = null;
+      let joystickMovePointerId = null;
       let joystickOriginX = 0;
       let joystickOriginY = 0;
       let portraitPromptDismissed = false;
+      let joystickEditing = false;
 
       const PLAYER_TINTS = ["#58e6d9", "#ffc857", "#ff6f61", "#5ab9ff", "#b78cff", "#7dedad"];
       const SKINS = [
@@ -2704,7 +2902,7 @@
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v41";
+      const ARENA_BUILD = "v42";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -3989,6 +4187,7 @@
         stopBossMusic();
         syncBackgroundMusic();
         syncMobileLayout();
+        setJoystickEditing(false);
         draw();
       }
 
@@ -4087,10 +4286,21 @@
           state.muted = Boolean(saved.muted);
           state.equippedSkin = SKIN_BY_ID.has(saved.skin) ? saved.skin : "star";
           if (!skinIsUnlocked(skinById(state.equippedSkin))) state.equippedSkin = "star";
+          const controls = saved.controls || {};
+          mobilePrefs.side = controls.side === "right" ? "right" : "left";
+          mobilePrefs.opacity = clamp(Number(controls.opacity) || 0.7, 0.3, 1);
+          mobilePrefs.clearView = controls.clearView !== false;
+          mobilePrefs.x = Number.isFinite(controls.x) ? controls.x : null;
+          mobilePrefs.y = Number.isFinite(controls.y) ? controls.y : null;
         } catch {
           state.best = 0;
           state.bestWave = 1;
           state.equippedSkin = "star";
+          mobilePrefs.side = "left";
+          mobilePrefs.opacity = 0.7;
+          mobilePrefs.clearView = true;
+          mobilePrefs.x = null;
+          mobilePrefs.y = null;
         }
         knownUnlockedSkins = new Set(SKINS.filter((skin) => skinIsUnlocked(skin)).map((skin) => skin.id));
         bestEl.textContent = formatScore(state.best);
@@ -4098,6 +4308,7 @@
         bestWaveEl.textContent = String(state.bestWave).padStart(2, "0");
         renderSkins();
         updateSoundIcon();
+        applyMobilePreferences();
       }
 
       function saveRecord() {
@@ -4106,7 +4317,8 @@
             best: state.best,
             bestWave: state.bestWave,
             muted: state.muted,
-            skin: state.equippedSkin
+            skin: state.equippedSkin,
+            controls: { ...mobilePrefs }
           }));
         } catch {
           // Local storage is optional.
@@ -4609,6 +4821,63 @@
         if (!mobilePlay) releaseJoystick();
       }
 
+      function applyMobilePreferences() {
+        const side = mobilePrefs.side === "right" ? "right" : "left";
+        const minX = side === "left" ? 0.1 : 0.66;
+        const maxX = side === "left" ? 0.34 : 0.9;
+        const x = clamp(Number.isFinite(mobilePrefs.x) ? mobilePrefs.x : side === "left" ? 0.125 : 0.875, minX, maxX);
+        const y = clamp(Number.isFinite(mobilePrefs.y) ? mobilePrefs.y : 0.76, 0.45, 0.78);
+        mobilePrefs.side = side;
+        mobilePrefs.x = x;
+        mobilePrefs.y = y;
+        joystickEl.style.left = `${(x * 100).toFixed(2)}%`;
+        joystickEl.style.top = `${(y * 100).toFixed(2)}%`;
+        joystickEl.style.bottom = "auto";
+        joystickEl.style.transform = "translate(-50%, -50%)";
+        joystickEl.style.opacity = String(mobilePrefs.opacity);
+        gameEl.classList.toggle("joystick-right", side === "right");
+        gameEl.classList.toggle("clear-view", mobilePrefs.clearView);
+        joystickSideBtns.forEach((btn) => btn.classList.toggle("on", btn.dataset.side === side));
+        joystickOpacityInput.value = String(Math.round(mobilePrefs.opacity * 100));
+        joystickOpacityValueEl.textContent = `${Math.round(mobilePrefs.opacity * 100)}%`;
+        clearViewInput.checked = mobilePrefs.clearView;
+      }
+
+      function setJoystickEditing(on) {
+        joystickEditing = Boolean(on);
+        gameEl.classList.toggle("joystick-editing", joystickEditing);
+        joystickAdjustBtn.textContent = joystickEditing ? "完成调整" : "拖动摇杆位置";
+        if (!joystickEditing) {
+          joystickMovePointerId = null;
+          saveRecord();
+        } else {
+          releaseJoystick();
+        }
+      }
+
+      function moveJoystickAnchor(event) {
+        const minX = mobilePrefs.side === "left" ? 0.1 : 0.66;
+        const maxX = mobilePrefs.side === "left" ? 0.34 : 0.9;
+        mobilePrefs.x = clamp(event.clientX / Math.max(1, window.innerWidth), minX, maxX);
+        mobilePrefs.y = clamp(event.clientY / Math.max(1, window.innerHeight), 0.45, 0.78);
+        applyMobilePreferences();
+      }
+
+      function handleJoystickRelease(event) {
+        if (event && event.pointerId === joystickMovePointerId) {
+          if (typeof joystickEl.releasePointerCapture === "function") {
+            try {
+              joystickEl.releasePointerCapture(event.pointerId);
+            } catch {
+              // Pointer capture may already be gone.
+            }
+          }
+          joystickMovePointerId = null;
+          return;
+        }
+        releaseJoystick(event);
+      }
+
       async function requestMobileLandscape() {
         rotateBtn.disabled = true;
         rotateBtn.textContent = "正在进入…";
@@ -4681,6 +4950,7 @@
         }
 
         makeStarfield();
+        applyMobilePreferences();
         syncMobileLayout();
       }
 
@@ -4805,6 +5075,7 @@
         skinScreen.classList.add("hidden");
         arenaScreen.classList.add("hidden");
         syncMobileLayout();
+        setJoystickEditing(false);
         const localMulti = state.playerCount > 1;
         bottomEl.style.display = localMulti ? "none" : "";
         mpBoardEl.style.display = localMulti || ARENA.on ? "flex" : "none";
@@ -4993,6 +5264,7 @@
           pauseBtn.setAttribute("aria-label", "继续游戏");
         } else if (!shouldPause && state.mode === "paused") {
           state.mode = "playing";
+          setJoystickEditing(false);
           syncMobileLayout();
           pauseScreen.classList.add("hidden");
           pauseIcon.innerHTML = '<path d="M9 5v14M15 5v14"/>';
@@ -8728,6 +9000,20 @@
       document.getElementById("resume-btn").addEventListener("click", () => togglePause(false));
       document.getElementById("pause-home-btn").addEventListener("click", returnHome);
       joystickEl.addEventListener("pointerdown", (event) => {
+        if (joystickEditing) {
+          if (joystickMovePointerId !== null) return;
+          event.preventDefault();
+          joystickMovePointerId = event.pointerId;
+          if (typeof joystickEl.setPointerCapture === "function") {
+            try {
+              joystickEl.setPointerCapture(event.pointerId);
+            } catch {
+              // Pointer capture is optional.
+            }
+          }
+          moveJoystickAnchor(event);
+          return;
+        }
         if (!gameEl.classList.contains("mobile-play") || joystickPointerId !== null) return;
         event.preventDefault();
         joystickPointerId = event.pointerId;
@@ -8746,13 +9032,19 @@
         updateJoystick(event);
       }, { passive: false });
       joystickEl.addEventListener("pointermove", (event) => {
+        if (joystickEditing) {
+          if (event.pointerId !== joystickMovePointerId) return;
+          event.preventDefault();
+          moveJoystickAnchor(event);
+          return;
+        }
         if (event.pointerId !== joystickPointerId) return;
         event.preventDefault();
         updateJoystick(event);
       }, { passive: false });
-      joystickEl.addEventListener("pointerup", releaseJoystick);
-      joystickEl.addEventListener("pointercancel", releaseJoystick);
-      joystickEl.addEventListener("lostpointercapture", releaseJoystick);
+      joystickEl.addEventListener("pointerup", handleJoystickRelease);
+      joystickEl.addEventListener("pointercancel", handleJoystickRelease);
+      joystickEl.addEventListener("lostpointercapture", handleJoystickRelease);
       dashBtn.addEventListener("pointerdown", (event) => {
         event.preventDefault();
         dash(players[0]);
@@ -8766,6 +9058,26 @@
         syncMobileLayout();
         showToast("已切换为竖屏触控");
       });
+      joystickSideBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          mobilePrefs.side = btn.dataset.side === "right" ? "right" : "left";
+          mobilePrefs.x = null;
+          mobilePrefs.y = null;
+          applyMobilePreferences();
+          saveRecord();
+        });
+      });
+      joystickOpacityInput.addEventListener("input", () => {
+        mobilePrefs.opacity = clamp(Number(joystickOpacityInput.value) / 100, 0.3, 1);
+        applyMobilePreferences();
+        saveRecord();
+      });
+      clearViewInput.addEventListener("change", () => {
+        mobilePrefs.clearView = Boolean(clearViewInput.checked);
+        applyMobilePreferences();
+        saveRecord();
+      });
+      joystickAdjustBtn.addEventListener("click", () => setJoystickEditing(!joystickEditing));
       soundBtn.addEventListener("click", () => {
         state.muted = !state.muted;
         updateSoundIcon();
