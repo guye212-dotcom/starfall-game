@@ -1334,6 +1334,13 @@
       margin: 16px 0 2px;
     }
 
+    .arena-private-toggle {
+      justify-content: center;
+      margin: 10px 0 4px;
+      line-height: 1.4;
+      text-align: center;
+    }
+
     .arena-input {
       flex: 1;
       min-width: 0;
@@ -2788,15 +2795,19 @@
         <p class="eyebrow">CROSS-DEVICE ARENA</p>
         <h2 class="screen-title small-title" id="arena-title">联机擂台</h2>
         <div class="arena-join">
-          <input class="arena-input" id="arena-code" type="text" maxlength="6" placeholder="房间码" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <input class="arena-input" id="arena-code" type="text" maxlength="8" placeholder="房间码" autocomplete="off" autocapitalize="characters" spellcheck="false">
           <button class="mode-btn" id="arena-gen" type="button">随机</button>
           <button class="mode-btn" id="arena-join" type="button">进入</button>
+        </div>
+        <div class="setting-toggle arena-private-toggle">
+          <input id="arena-private" type="checkbox">
+          <span>私密房间（8 位码，只把邀请链接发给朋友）</span>
         </div>
         <div class="lb-name-row">
           <label for="arena-name">昵称</label>
           <input class="lb-name-input" id="arena-name" type="text" maxlength="12" placeholder="飞行员" autocomplete="off">
         </div>
-        <p class="arena-status" id="arena-status">输入相同房间码即可相遇</p>
+        <p class="arena-status" id="arena-status">输入相同房间码即可相遇；公开房间建议使用 4 位码，私密房间使用 8 位码</p>
         <ol class="lb-list arena-list" id="arena-list"></ol>
         <p class="lb-empty" id="arena-empty" hidden>还没有对手，把邀请链接发给朋友试试</p>
         <button class="start-btn" id="arena-go" type="button" disabled>
@@ -3289,8 +3300,8 @@
       let cloudBoardCache = {};
       let cloudBoardMeta = {};
       const ARENA_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      const arenaCodeRe = /^[A-Z0-9]{3,6}$/;
-      const ARENA_BUILD = "v47";
+      const arenaCodeRe = /^[A-Z0-9]{3,8}$/;
+      const ARENA_BUILD = "v48";
       const ARENA_STATE_MS = 50;
       const ARENA_WORLD_MS = 80;
       const ARENA_REMOTE_TTL = 6000;
@@ -4483,7 +4494,9 @@
       }
 
       function showArena(prefill) {
+        // private-room-v48: 8-character room codes are invite-link only.
         if (prefill) arenaCodeEl.value = prefill;
+        document.getElementById("arena-private").checked = Boolean(prefill && prefill.length > 6);
         arenaNameEl.value = board.nickname;
         arenaUpdateTransportLabel();
         startScreen.classList.add("hidden");
@@ -4493,7 +4506,7 @@
       }
 
       function arenaJoinRoom() {
-        const raw = arenaCodeEl.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+        const raw = arenaCodeEl.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
         if (!arenaCodeRe.test(raw)) {
           setArenaStatus("房间码是 3-6 位字母或数字", false);
           return;
@@ -4853,11 +4866,12 @@
       }
 
       function normalizeBoardRow(row, fallbackMode = 1) {
+        // board-guard-v48: mode 8 daily board survives normalization.
         return {
           name: String(row && row.name ? row.name : "飞行员").trim().slice(0, 12) || "飞行员",
           score: Math.max(0, Math.floor(Number(row && row.score) || 0)),
           wave: Math.max(1, Math.floor(Number(row && row.wave) || 1)),
-          mode: Math.min(7, Math.max(1, Math.floor(Number(row && row.mode) || fallbackMode))),
+          mode: Math.min(8, Math.max(1, Math.floor(Number(row && row.mode) || fallbackMode))),
           ts: Number(row && row.ts) || 0,
           user_id: String(row && row.user_id ? row.user_id : "").trim() || null
         };
@@ -9738,7 +9752,9 @@
         }
       });
       document.getElementById("arena-gen").addEventListener("click", () => {
-        arenaCodeEl.value = Array.from({ length: 4 }, () => ARENA_CHARS[Math.floor(Math.random() * ARENA_CHARS.length)]).join("");
+        const privateRoom = Boolean(document.getElementById("arena-private").checked);
+        const length = privateRoom ? 8 : 4;
+        arenaCodeEl.value = Array.from({ length }, () => ARENA_CHARS[Math.floor(Math.random() * ARENA_CHARS.length)]).join("");
       });
       document.getElementById("arena-join").addEventListener("click", arenaJoinRoom);
       arenaCodeEl.addEventListener("keydown", (event) => {
@@ -9810,7 +9826,7 @@
       state.last = performance.now();
       state.frameId = requestAnimationFrame(loop);
       try {
-        const hashRoom = (location.hash.match(/room=([A-Z0-9]{3,6})/i) || [])[1];
+        const hashRoom = (location.hash.match(/room=([A-Z0-9]{3,8})/i) || [])[1];
         if (hashRoom) showArena(hashRoom.toUpperCase());
       } catch {
         // No invite hash.
