@@ -1486,98 +1486,6 @@
       display: block;
     }
 
-    #game.mobile-play:not(.mobile-stick) .joystick {
-      display: none;
-    }
-
-    .joystick {
-      position: absolute;
-      left: max(18px, env(safe-area-inset-left));
-      bottom: max(14px, env(safe-area-inset-bottom));
-      width: 148px;
-      height: 148px;
-      display: grid;
-      place-items: center;
-      pointer-events: auto;
-      touch-action: none;
-    }
-
-    .joystick-ring {
-      position: relative;
-      width: 126px;
-      height: 126px;
-      transform: translate(var(--stick-origin-x, 0px), var(--stick-origin-y, 0px));
-      border: 1px solid rgba(88, 230, 217, 0.34);
-      border-radius: 50%;
-      background:
-        radial-gradient(circle, rgba(88, 230, 217, 0.08), transparent 58%),
-        rgba(5, 20, 29, 0.56);
-      box-shadow:
-        inset 0 0 28px rgba(88, 230, 217, 0.08),
-        0 12px 34px rgba(0, 0, 0, 0.24);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-    }
-
-    .joystick-ring::before,
-    .joystick-ring::after {
-      content: "";
-      position: absolute;
-      background: rgba(159, 232, 255, 0.15);
-      pointer-events: none;
-    }
-
-    .joystick-ring::before {
-      left: 50%;
-      top: 15px;
-      bottom: 15px;
-      width: 1px;
-    }
-
-    .joystick-ring::after {
-      top: 50%;
-      left: 15px;
-      right: 15px;
-      height: 1px;
-    }
-
-    .joystick-knob {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 54px;
-      height: 54px;
-      margin: -27px 0 0 -27px;
-      border: 1px solid rgba(255, 200, 87, 0.58);
-      border-radius: 50%;
-      background:
-        radial-gradient(circle at 42% 35%, rgba(255, 255, 255, 0.15), transparent 30%),
-        linear-gradient(145deg, rgba(31, 74, 84, 0.96), rgba(8, 29, 39, 0.96));
-      box-shadow:
-        0 0 20px rgba(255, 200, 87, 0.14),
-        inset 0 0 16px rgba(88, 230, 217, 0.1);
-      pointer-events: none;
-      transition: transform 100ms ease-out;
-    }
-
-    .joystick.active .joystick-knob {
-      transition: none;
-    }
-
-    .joystick-label {
-      position: absolute;
-      bottom: -1px;
-      padding: 2px 8px;
-      border: 1px solid rgba(88, 230, 217, 0.2);
-      border-radius: 999px;
-      background: rgba(5, 20, 29, 0.86);
-      color: var(--cyan);
-      font-size: 10px;
-      font-weight: 720;
-      line-height: 1.25;
-      letter-spacing: 0.08em;
-    }
-
     .mobile-dash {
       position: absolute;
       right: max(100px, calc(env(safe-area-inset-right) + 92px));
@@ -1626,36 +1534,6 @@
       font-weight: 760;
       line-height: 19px;
       text-align: center;
-    }
-
-    #game.mobile-play.mobile-stick.joystick-right .pulse-wrap {
-      right: auto;
-      left: max(18px, env(safe-area-inset-right));
-    }
-
-    #game.mobile-play.mobile-stick.joystick-right .mobile-dash {
-      right: auto;
-      left: max(100px, calc(env(safe-area-inset-left) + 92px));
-    }
-
-    #game.joystick-editing .mobile-controls {
-      display: block;
-      z-index: 15;
-    }
-
-    #game.joystick-editing .joystick {
-      display: grid;
-    }
-
-    #game.joystick-editing .mobile-dash {
-      display: none;
-    }
-
-    #game.joystick-editing .joystick-ring {
-      box-shadow:
-        0 0 0 2px rgba(255, 200, 87, 0.34),
-        inset 0 0 28px rgba(88, 230, 217, 0.12),
-        0 12px 34px rgba(0, 0, 0, 0.35);
     }
 
     #game.clear-view.mobile-play .brand,
@@ -2510,12 +2388,6 @@
     </div>
 
     <div class="mobile-controls" id="mobile-controls" aria-hidden="true">
-      <div class="joystick" id="joystick" role="group" aria-label="移动摇杆">
-        <div class="joystick-ring">
-          <span class="joystick-knob" id="joystick-knob"></span>
-        </div>
-        <span class="joystick-label">移动</span>
-      </div>
       <button class="mobile-dash" id="dash-btn" type="button" aria-label="冲刺">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z"/>
@@ -2534,7 +2406,7 @@
           </svg>
         </div>
         <strong class="rotate-title">请横屏游玩</strong>
-        <span class="rotate-subtitle" id="rotate-status">横屏后使用左侧摇杆移动</span>
+        <span class="rotate-subtitle" id="rotate-status">横屏后手指在屏幕上方滑动</span>
         <button class="rotate-btn" id="rotate-btn" type="button">进入横屏</button>
         <button class="rotate-skip" id="rotate-skip" type="button">先竖屏继续</button>
       </div>
@@ -2661,34 +2533,10 @@
           </div>
         </div>
         <div class="mobile-settings" id="mobile-settings">
-          <div class="setting-row">
-            <span>操作方式</span>
-            <div class="setting-segment" id="control-mode">
-              <button class="on" type="button" data-mode="swipe">滑屏</button>
-              <button type="button" data-mode="stick">摇杆</button>
-            </div>
-            <span></span>
-          </div>
-          <div class="setting-row">
-            <span>摇杆位置</span>
-            <div class="setting-segment" id="joystick-side">
-              <button class="on" type="button" data-side="left">左</button>
-              <button type="button" data-side="right">右</button>
-            </div>
-            <span></span>
-          </div>
-          <div class="setting-row">
-            <span>透明度</span>
-            <input id="joystick-opacity" type="range" min="30" max="100" step="5" value="70">
-            <span class="setting-value" id="joystick-opacity-value">70%</span>
-          </div>
-          <div class="setting-actions">
-            <button class="setting-adjust" id="joystick-adjust" type="button">拖动摇杆位置</button>
-            <label class="setting-toggle">
-              <input id="clear-view" type="checkbox" checked>
-              视野优先
-            </label>
-          </div>
+          <label class="setting-toggle">
+            <input id="clear-view" type="checkbox" checked>
+            视野优先
+          </label>
         </div>
         <button class="start-btn" id="resume-btn" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>
@@ -2884,7 +2732,7 @@
       const modeBtns = [...document.querySelectorAll(".mode-btn")];
       const lbTabsEl = document.getElementById("lb-tabs");
       const gameEl = document.getElementById("game");
-      const mobilePrefs = { mode: "swipe", side: "left", opacity: 0.7, clearView: true, x: null, y: null };
+      const mobilePrefs = { clearView: true };
       const arenaScreen = document.getElementById("arena-screen");
       const arenaCodeEl = document.getElementById("arena-code");
       const arenaNameEl = document.getElementById("arena-name");
@@ -2896,20 +2744,13 @@
       const countNumEl = document.getElementById("count-num");
       const arenaBuildEl = document.getElementById("arena-build");
       const mobileControlsEl = document.getElementById("mobile-controls");
-      const joystickEl = document.getElementById("joystick");
-      const joystickKnobEl = document.getElementById("joystick-knob");
       const dashBtn = document.getElementById("dash-btn");
       const dashCountEl = document.getElementById("dash-count");
       const rotateScreen = document.getElementById("rotate-screen");
       const rotateBtn = document.getElementById("rotate-btn");
       const rotateStatusEl = document.getElementById("rotate-status");
       const rotateSkipBtn = document.getElementById("rotate-skip");
-      const joystickSideBtns = [...document.querySelectorAll("#joystick-side button")];
-      const joystickOpacityInput = document.getElementById("joystick-opacity");
-      const joystickOpacityValueEl = document.getElementById("joystick-opacity-value");
-      const joystickAdjustBtn = document.getElementById("joystick-adjust");
       const clearViewInput = document.getElementById("clear-view");
-      const controlModeBtns = [...document.querySelectorAll("#control-mode button")];
 
       const TAU = Math.PI * 2;
       const STORAGE_KEY = "starfall-arcade-v1";
@@ -2965,12 +2806,7 @@
       };
 
       let soloLastTap = null;
-      let joystickPointerId = null;
-      let joystickMovePointerId = null;
-      let joystickOriginX = 0;
-      let joystickOriginY = 0;
       let portraitPromptDismissed = false;
-      let joystickEditing = false;
 
       const PLAYER_TINTS = ["#58e6d9", "#ffc857", "#ff6f61", "#5ab9ff", "#b78cff", "#7dedad"];
       const SKINS = [
@@ -3242,10 +3078,7 @@
           pointerActive: false,
           pointerX: 0,
           pointerY: 0,
-          pointerId: null,
-          joystickActive: false,
-          joystickX: 0,
-          joystickY: 0
+          pointerId: null
         };
       }
 
@@ -4601,7 +4434,6 @@
         stopBossMusic();
         syncBackgroundMusic();
         syncMobileLayout();
-        setJoystickEditing(false);
         draw();
       }
 
@@ -4709,22 +4541,12 @@
           state.equippedSkin = SKIN_BY_ID.has(saved.skin) ? saved.skin : "star";
           if (!skinIsUnlocked(skinById(state.equippedSkin))) state.equippedSkin = "star";
           const controls = saved.controls || {};
-          mobilePrefs.mode = controls.mode === "stick" ? "stick" : "swipe";
-          mobilePrefs.side = controls.side === "right" ? "right" : "left";
-          mobilePrefs.opacity = clamp(Number(controls.opacity) || 0.7, 0.3, 1);
           mobilePrefs.clearView = controls.clearView !== false;
-          mobilePrefs.x = Number.isFinite(controls.x) ? controls.x : null;
-          mobilePrefs.y = Number.isFinite(controls.y) ? controls.y : null;
         } catch {
           state.best = 0;
           state.bestWave = 1;
           state.equippedSkin = "star";
-          mobilePrefs.mode = "swipe";
-          mobilePrefs.side = "left";
-          mobilePrefs.opacity = 0.7;
           mobilePrefs.clearView = true;
-          mobilePrefs.x = null;
-          mobilePrefs.y = null;
         }
         knownUnlockedSkins = new Set(SKINS.filter((skin) => skinIsUnlocked(skin)).map((skin) => skin.id));
         bestEl.textContent = formatScore(state.best);
@@ -4742,7 +4564,7 @@
             bestWave: state.bestWave,
             muted: state.muted,
             skin: state.equippedSkin,
-            controls: { ...mobilePrefs }
+            controls: { clearView: mobilePrefs.clearView }
           }));
         } catch {
           // Local storage is optional.
@@ -5244,135 +5066,21 @@
         return coarse || Number(navigator.maxTouchPoints) > 0;
       }
 
-      function releaseJoystick(event) {
-        if (event && joystickPointerId !== null && event.pointerId !== joystickPointerId) return;
-        if (joystickPointerId !== null && typeof joystickEl.releasePointerCapture === "function") {
-          try {
-            joystickEl.releasePointerCapture(joystickPointerId);
-          } catch {
-            // The pointer may already be captured by another element.
-          }
-        }
-        joystickPointerId = null;
-        joystickOriginX = 0;
-        joystickOriginY = 0;
-        joystickEl.classList.remove("active");
-        joystickKnobEl.style.transform = "translate(0px, 0px)";
-        joystickEl.style.setProperty("--stick-origin-x", "0px");
-        joystickEl.style.setProperty("--stick-origin-y", "0px");
-        const pl = players[0];
-        if (pl) {
-          pl.joystickActive = false;
-          pl.joystickX = 0;
-          pl.joystickY = 0;
-          pl.pointerX = pl.x;
-          pl.pointerY = pl.y;
-        }
-      }
-
-      function updateJoystick(event) {
-        const pl = players[0];
-        if (!pl || !pl.alive || state.mode !== "playing") {
-          releaseJoystick(event);
-          return;
-        }
-        const rect = joystickEl.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        const maxOffset = Math.max(32, Math.min(rect.width, rect.height) * 0.36);
-        let dx = event.clientX - centerX - joystickOriginX;
-        let dy = event.clientY - centerY - joystickOriginY;
-        const distance = Math.hypot(dx, dy);
-        const directionX = distance > 0 ? dx / distance : 0;
-        const directionY = distance > 0 ? dy / distance : 0;
-        if (distance > maxOffset) {
-          dx = directionX * maxOffset;
-          dy = directionY * maxOffset;
-        }
-        const magnitude = Math.min(1, distance / maxOffset);
-        const normalized = magnitude < 0.08 ? 0 : Math.min(1, (magnitude - 0.08) / 0.92);
-        const curved = Math.pow(normalized, 0.72);
-        pl.joystickActive = true;
-        pl.joystickX = directionX * curved;
-        pl.joystickY = directionY * curved;
-        pl.pointerActive = false;
-        pl.pointerX = pl.x;
-        pl.pointerY = pl.y;
-        joystickEl.classList.add("active");
-        joystickKnobEl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
-      }
-
       function syncMobileLayout() {
         const touch = isTouchDevice();
         const portrait = touch && state.viewHeight > state.viewWidth;
         const mobilePlay = touch && !portrait && state.playerCount === 1 && state.mode === "playing";
-        const stickMode = mobilePlay && mobilePrefs.mode === "stick";
         const showRotatePrompt = portrait && !portraitPromptDismissed;
         rotateScreen.classList.toggle("visible", showRotatePrompt);
         rotateScreen.setAttribute("aria-hidden", showRotatePrompt ? "false" : "true");
         gameEl.classList.toggle("touch-device", touch);
         gameEl.classList.toggle("mobile-play", mobilePlay);
-        gameEl.classList.toggle("mobile-stick", stickMode);
         mobileControlsEl.setAttribute("aria-hidden", mobilePlay ? "false" : "true");
-        if (!stickMode) releaseJoystick();
       }
 
       function applyMobilePreferences() {
-        const side = mobilePrefs.side === "right" ? "right" : "left";
-        const minX = side === "left" ? 0.1 : 0.66;
-        const maxX = side === "left" ? 0.34 : 0.9;
-        const x = clamp(Number.isFinite(mobilePrefs.x) ? mobilePrefs.x : side === "left" ? 0.125 : 0.875, minX, maxX);
-        const y = clamp(Number.isFinite(mobilePrefs.y) ? mobilePrefs.y : 0.76, 0.45, 0.78);
-        mobilePrefs.side = side;
-        mobilePrefs.x = x;
-        mobilePrefs.y = y;
-        joystickEl.style.left = `${(x * 100).toFixed(2)}%`;
-        joystickEl.style.top = `${(y * 100).toFixed(2)}%`;
-        joystickEl.style.bottom = "auto";
-        joystickEl.style.transform = "translate(-50%, -50%)";
-        joystickEl.style.opacity = String(mobilePrefs.opacity);
-        gameEl.classList.toggle("joystick-right", side === "right");
         gameEl.classList.toggle("clear-view", mobilePrefs.clearView);
-        controlModeBtns.forEach((btn) => btn.classList.toggle("on", btn.dataset.mode === mobilePrefs.mode));
-        joystickSideBtns.forEach((btn) => btn.classList.toggle("on", btn.dataset.side === side));
-        joystickOpacityInput.value = String(Math.round(mobilePrefs.opacity * 100));
-        joystickOpacityValueEl.textContent = `${Math.round(mobilePrefs.opacity * 100)}%`;
         clearViewInput.checked = mobilePrefs.clearView;
-      }
-
-      function setJoystickEditing(on) {
-        joystickEditing = Boolean(on);
-        gameEl.classList.toggle("joystick-editing", joystickEditing);
-        joystickAdjustBtn.textContent = joystickEditing ? "完成调整" : "拖动摇杆位置";
-        if (!joystickEditing) {
-          joystickMovePointerId = null;
-          saveRecord();
-        } else {
-          releaseJoystick();
-        }
-      }
-
-      function moveJoystickAnchor(event) {
-        const minX = mobilePrefs.side === "left" ? 0.1 : 0.66;
-        const maxX = mobilePrefs.side === "left" ? 0.34 : 0.9;
-        mobilePrefs.x = clamp(event.clientX / Math.max(1, window.innerWidth), minX, maxX);
-        mobilePrefs.y = clamp(event.clientY / Math.max(1, window.innerHeight), 0.45, 0.78);
-        applyMobilePreferences();
-      }
-
-      function handleJoystickRelease(event) {
-        if (event && event.pointerId === joystickMovePointerId) {
-          if (typeof joystickEl.releasePointerCapture === "function") {
-            try {
-              joystickEl.releasePointerCapture(event.pointerId);
-            } catch {
-              // Pointer capture may already be gone.
-            }
-          }
-          joystickMovePointerId = null;
-          return;
-        }
-        releaseJoystick(event);
       }
 
       async function requestMobileLandscape() {
@@ -5504,7 +5212,6 @@
         runSummaryEl.hidden = true;
         runSummaryEl.textContent = "";
         skillHudSig = "";
-        releaseJoystick();
         stopBossMusic();
         enemies = [];
         bullets = [];
@@ -5584,7 +5291,6 @@
         skinScreen.classList.add("hidden");
         arenaScreen.classList.add("hidden");
         syncMobileLayout();
-        setJoystickEditing(false);
         if (state.dailyRule) showToast(`每日挑战：${state.dailyRule.name} · ${state.dailyRule.desc}`, 3, 3200);
         const localMulti = state.playerCount > 1;
         bottomEl.style.display = localMulti ? "none" : "";
@@ -5777,7 +5483,6 @@
           pauseBtn.setAttribute("aria-label", "继续游戏");
         } else if (!shouldPause && state.mode === "paused") {
           state.mode = "playing";
-          setJoystickEditing(false);
           syncMobileLayout();
           pauseScreen.classList.add("hidden");
           pauseIcon.innerHTML = '<path d="M9 5v14M15 5v14"/>';
@@ -6894,10 +6599,7 @@
         pl.dashCharges -= 1;
         pl.dashCd = 0.8;
         pl.invulnerable = Math.max(pl.invulnerable, 0.55);
-        const stickLength = Math.hypot(pl.joystickX || 0, pl.joystickY || 0);
-        const ang = pl.joystickActive && stickLength > 0.08
-          ? Math.atan2(pl.joystickY, pl.joystickX)
-          : Math.atan2(pl.pointerY - pl.y, pl.pointerX - pl.x);
+        const ang = Math.atan2(pl.pointerY - pl.y, pl.pointerX - pl.x);
         pl.vx += Math.cos(ang) * 620;
         pl.vy += Math.sin(ang) * 620;
         spawnBurst(pl.x, pl.y, pl.color, 16, 210);
@@ -7024,7 +6726,6 @@
             pointerOwners.delete(pl.pointerId);
             pl.pointerId = null;
           }
-          if (state.playerCount === 1) releaseJoystick();
           spawnBurst(pl.x, pl.y, pl.color, 46, 330);
           addShockwave(pl.x, pl.y, pl.color, 260, 4);
           state.shake = 16;
@@ -7076,15 +6777,13 @@
         const touchSteering = isTouchDevice();
         for (const pl of players) {
           if (!pl.alive) continue;
-          const usingJoystick = pl.joystickActive && state.playerCount === 1;
-          const follow = usingJoystick ? 0 : pl.pointerActive ? (touchSteering ? 18 : 12.5) : 4;
+          const follow = pl.pointerActive ? (touchSteering ? 18 : 12.5) : 4;
           const dx = pl.pointerX - pl.x;
           const dy = pl.pointerY - pl.y;
-          const joystickSpeed = clamp(Math.min(state.width, state.height) * 1.75, 460, 740);
-          const targetVx = usingJoystick ? pl.joystickX * joystickSpeed : dx * follow;
-          const targetVy = usingJoystick ? pl.joystickY * joystickSpeed : dy * follow;
+          const targetVx = dx * follow;
+          const targetVy = dy * follow;
           const activeFollowSmoothing = pl.pointerActive && touchSteering ? 18 : 13;
-          const smoothing = 1 - Math.exp(-dt * (usingJoystick ? 28 : activeFollowSmoothing));
+          const smoothing = 1 - Math.exp(-dt * activeFollowSmoothing);
           pl.vx += (targetVx - pl.vx) * smoothing;
           pl.vy += (targetVy - pl.vy) * smoothing;
           pl.x += pl.vx * dt;
@@ -9404,11 +9103,21 @@
         return { x, y };
       }
 
+      function touchSteerLift() {
+        const viewWidth = Number(state.viewWidth) || innerWidth || 1;
+        const viewHeight = Number(state.viewHeight) || innerHeight || 1;
+        const screenLift = clamp(Math.min(viewWidth, viewHeight) * 0.18, 54, 82);
+        const scale = Math.max(0.01, Number(ARENA.frame && ARENA.frame.scale) || 1);
+        return screenLift / scale;
+      }
+
       function steerPlayer(pl, event) {
         const pos = eventPoint(event);
         if (!pos) return false;
+        const touching = event.pointerType === "touch" || Boolean(event.touches);
+        const lift = touching ? touchSteerLift() : 0;
         pl.pointerX = clamp(pos.x, pl.radius, state.width - pl.radius);
-        pl.pointerY = clamp(pos.y, pl.radius, state.height - pl.radius);
+        pl.pointerY = clamp(pos.y - lift, pl.radius, state.height - pl.radius);
         pl.pointerActive = true;
         return true;
       }
@@ -9435,7 +9144,6 @@
 
       canvas.addEventListener("pointermove", (event) => {
         if (state.mode !== "playing") return;
-        if (gameEl.classList.contains("mobile-stick")) return;
         if (state.playerCount === 1) {
           steerPlayer(players[0], event);
           return;
@@ -9447,7 +9155,6 @@
 
       canvas.addEventListener("pointerdown", (event) => {
         if (state.mode !== "playing") return;
-        if (gameEl.classList.contains("mobile-stick")) return;
         if (state.playerCount === 1) {
           const now = Date.now();
           if (
@@ -9557,52 +9264,6 @@
       document.getElementById("restart-btn").addEventListener("click", primaryAction);
       document.getElementById("resume-btn").addEventListener("click", () => togglePause(false));
       document.getElementById("pause-home-btn").addEventListener("click", returnHome);
-      joystickEl.addEventListener("pointerdown", (event) => {
-        if (joystickEditing) {
-          if (joystickMovePointerId !== null) return;
-          event.preventDefault();
-          joystickMovePointerId = event.pointerId;
-          if (typeof joystickEl.setPointerCapture === "function") {
-            try {
-              joystickEl.setPointerCapture(event.pointerId);
-            } catch {
-              // Pointer capture is optional.
-            }
-          }
-          moveJoystickAnchor(event);
-          return;
-        }
-        if (!gameEl.classList.contains("mobile-play") || joystickPointerId !== null) return;
-        event.preventDefault();
-        joystickPointerId = event.pointerId;
-        const rect = joystickEl.getBoundingClientRect();
-        joystickOriginX = clamp(event.clientX - (rect.left + rect.width / 2), -44, 44);
-        joystickOriginY = clamp(event.clientY - (rect.top + rect.height / 2), -44, 44);
-        joystickEl.style.setProperty("--stick-origin-x", `${joystickOriginX.toFixed(1)}px`);
-        joystickEl.style.setProperty("--stick-origin-y", `${joystickOriginY.toFixed(1)}px`);
-        if (typeof joystickEl.setPointerCapture === "function") {
-          try {
-            joystickEl.setPointerCapture(event.pointerId);
-          } catch {
-            // Pointer capture is optional.
-          }
-        }
-        updateJoystick(event);
-      }, { passive: false });
-      joystickEl.addEventListener("pointermove", (event) => {
-        if (joystickEditing) {
-          if (event.pointerId !== joystickMovePointerId) return;
-          event.preventDefault();
-          moveJoystickAnchor(event);
-          return;
-        }
-        if (event.pointerId !== joystickPointerId) return;
-        event.preventDefault();
-        updateJoystick(event);
-      }, { passive: false });
-      joystickEl.addEventListener("pointerup", handleJoystickRelease);
-      joystickEl.addEventListener("pointercancel", handleJoystickRelease);
-      joystickEl.addEventListener("lostpointercapture", handleJoystickRelease);
       dashBtn.addEventListener("pointerdown", (event) => {
         event.preventDefault();
         dash(players[0]);
@@ -9616,42 +9277,10 @@
         syncMobileLayout();
         showToast("已切换为竖屏触控");
       });
-      joystickSideBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          mobilePrefs.side = btn.dataset.side === "right" ? "right" : "left";
-          mobilePrefs.x = null;
-          mobilePrefs.y = null;
-          applyMobilePreferences();
-          saveRecord();
-        });
-      });
-      controlModeBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          mobilePrefs.mode = btn.dataset.mode === "stick" ? "stick" : "swipe";
-          if (mobilePrefs.mode === "swipe" && joystickEditing) setJoystickEditing(false);
-          applyMobilePreferences();
-          syncMobileLayout();
-          saveRecord();
-        });
-      });
-      joystickOpacityInput.addEventListener("input", () => {
-        mobilePrefs.opacity = clamp(Number(joystickOpacityInput.value) / 100, 0.3, 1);
-        applyMobilePreferences();
-        saveRecord();
-      });
       clearViewInput.addEventListener("change", () => {
         mobilePrefs.clearView = Boolean(clearViewInput.checked);
         applyMobilePreferences();
         saveRecord();
-      });
-      joystickAdjustBtn.addEventListener("click", () => {
-        if (!joystickEditing && mobilePrefs.mode === "swipe") {
-          mobilePrefs.mode = "stick";
-          applyMobilePreferences();
-          syncMobileLayout();
-          saveRecord();
-        }
-        setJoystickEditing(!joystickEditing);
       });
       soundBtn.addEventListener("click", () => {
         state.muted = !state.muted;
